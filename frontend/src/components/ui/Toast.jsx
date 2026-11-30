@@ -18,7 +18,7 @@ export function ToastProvider({ children }) {
 	return (
 		<ToastCtx.Provider value={push}>
 			{children}
-			<div className="pointer-events-none fixed inset-x-0 bottom-6 z-60 flex flex-col items-center gap-2 px-4" aria-live="polite">
+			<div className="pointer-events-none fixed inset-x-0 bottom-24 z-60 sm:bottom-6 flex flex-col items-center gap-2 px-4" aria-live="polite">
 				{items.map((toastItem) => (
 					<div key={toastItem.id} className="anim-pop pointer-events-auto flex items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-sm font-medium text-bg shadow-2xl">
 						<Icon name={toastItem.tone === 'bad' ? 'alert' : 'check'} className={`size-4 ${toastItem.tone === 'bad' ? 'text-bad' : 'text-ok'}`} />

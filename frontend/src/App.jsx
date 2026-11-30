@@ -117,7 +117,13 @@ export default function App() {
 	if (!auth.authenticated) return <><FreeNotice /><LoginPage onLoggedIn={() => window.location.reload()} /></>
 
 	const page = route.page
-	const navCls = (active) => `max-sm:[&_svg]:hidden inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl px-2.5 text-sm sm:px-4 font-medium transition ${active ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}`
+	const navItems = [
+		{ href: '/', label: 'New job', short: 'New', icon: 'plus', active: page === 'new' },
+		{ href: '/tools', label: 'Tools', short: 'Tools', icon: 'image', active: page === 'tools' },
+		{ href: '/vectorize', label: 'Vectorizer', short: 'Vector', icon: 'vector', active: page === 'vectorize' },
+		{ href: '/history', label: 'History', short: 'History', icon: 'history', active: page === 'history' || page === 'job', count: jobCount },
+	]
+	const navCls = (active) => `inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-medium transition ${active ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}`
 
 	return (
 		<ToastProvider>
@@ -135,32 +141,14 @@ export default function App() {
 						<span className="hidden sm:inline">Lightbench</span>
 					</a>
 
-					{/* navs */}
-					<nav className="flex min-w-0 gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main">
-
-						{/* new job link */}
-						<a 
-							href="/" 
-							className={navCls(page === 'new')}
-						>
-							<Icon name="plus" className="size-4" /><span className="sm:hidden">New</span><span className="hidden sm:inline">New job</span>
-						</a>
-						{/* picture tools link */}
-						<a href="/tools" className={navCls(page === 'tools')}>
-							<Icon name="image" className="size-4" />Tools
-						</a>
-						{/* vectorizer link */}
-						<a href="/vectorize" className={navCls(page === 'vectorize')}>
-							<Icon name="vector" className="size-4" /><span className="sm:hidden">Vector</span><span className="hidden sm:inline">Vectorizer</span>
-						</a>
-						{/* history link */}
-						<a 
-							href="/history" 
-							className={navCls(page === 'history' || page === 'job')}
-						>
-							<Icon name="history" className="size-4" />History
-							{jobCount > 0 && <span className="tnum rounded-full bg-accent/15 px-2 text-xs text-accent">{jobCount}</span>}
-						</a>
+					{/* navs: top bar from tablet width up, bottom tab bar on phones */}
+					<nav className="hidden min-w-0 gap-1 sm:flex" aria-label="Main">
+						{navItems.map((item) => (
+							<a key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
+								<Icon name={item.icon} className="size-4" />{item.label}
+								{item.count > 0 && <span className="tnum rounded-full bg-accent/15 px-2 text-xs text-accent">{item.count}</span>}
+							</a>
+						))}
 					</nav>
 					<div className="ml-auto flex items-center gap-3">
 						<Device system={system} />
@@ -178,7 +166,7 @@ export default function App() {
 			</header>
 
 			{/* main content */}
-			<main className="mx-auto max-w-420 px-4 pb-16 pt-8 sm:px-8 sm:pt-12">
+			<main className="mx-auto max-w-420 px-4 pb-28 pt-8 sm:px-8 sm:pb-16 sm:pt-12">
 				{system?.error && <Banner>{system.error}</Banner>}
 				{system && !system.error && system.backend === 'CPU' && 
 					<Banner tone="info">
@@ -207,6 +195,20 @@ export default function App() {
 					/>
 				)}
 			</main>
+			{/* phone tab bar: big targets at the thumb */}
+			<nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden" aria-label="Main">
+				<div className="mx-auto grid max-w-md grid-cols-4">
+					{navItems.map((item) => (
+						<a key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined} className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition ${item.active ? 'text-accent' : 'text-muted active:text-ink'}`}>
+							<span className={`relative grid h-7 w-12 place-items-center rounded-full transition ${item.active ? 'bg-accent/15' : ''}`}>
+								<Icon name={item.icon} className="size-5" />
+								{item.count > 0 && <span className="tnum absolute -right-1 -top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 text-accent-ink">{item.count}</span>}
+							</span>
+							{item.short}
+						</a>
+					))}
+				</div>
+			</nav>
 		</ToastProvider>
 	)
 }
