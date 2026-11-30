@@ -46,6 +46,7 @@ export const api = {
 	toolsConvert: (file, options, signal) => toolRequest('convert', [['file', file]], options, signal),
 	toolsSplit: (file, options, signal) => toolRequest('split', [['file', file]], options, signal),
 	toolsCollage: (files, options, signal) => toolRequest('collage', files.map((file) => ['files', file]), options, signal),
+	toolsCanvas: (files, options, signal) => toolRequest('canvas', files.map((file) => ['files', file]), options, signal),
 	toolsPalette: (file, count, signal) => toolRequest('palette', [['file', file]], { count }, signal).then((answer) => answer.info.colours),
 	models: () => fetch('/api/models').then(json),
 	jobs: () => fetch('/api/jobs').then(json),

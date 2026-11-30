@@ -3,6 +3,7 @@ import Icon from '../components/icons/Icon.jsx'
 import { btn } from '../components/ui/buttonStyles.js'
 import { Seg } from '../components/ui/Seg.jsx'
 import { useToast } from '../components/ui/Toast.jsx'
+import { CanvasPanel, CANVAS_DEFAULTS } from '../features/tools/CanvasPanel.jsx'
 import { CollagePanel, COLLAGE_DEFAULTS } from '../features/tools/CollagePanel.jsx'
 import { ConvertPanel, CONVERT_DEFAULTS } from '../features/tools/ConvertPanel.jsx'
 import { FileStrip } from '../features/tools/FileStrip.jsx'
@@ -11,10 +12,11 @@ import { SaveTo } from '../features/tools/SaveTo.jsx'
 import { SplitPanel, SPLIT_DEFAULTS } from '../features/tools/SplitPanel.jsx'
 import { useStored } from '../hooks/usePersistentState.js'
 
-const TOOLS = [['convert', 'Convert'], ['collage', 'Collage'], ['split', 'Split'], ['palette', 'Colours']]
+const TOOLS = [['convert', 'Convert'], ['collage', 'Collage'], ['canvas', 'Canvas'], ['split', 'Split'], ['palette', 'Colours']]
 const INFO = {
 	convert: 'Change format, shrink, compress to a size, adjust colour and remove hidden data such as GPS location. Works on many pictures at once.',
 	collage: 'Put several pictures in one grid. Use the arrows on a picture to change the order.',
+	canvas: 'Place pictures anywhere on a canvas: drag, resize, round the corners, add borders. Pictures always stay inside the canvas.',
 	split: 'Cut one picture into equal tiles. Uses the first picture.',
 	palette: 'Find the main colours of a picture. Uses the first picture.',
 }
@@ -26,6 +28,8 @@ export default function ToolsPage({ system }) {
 	const [files, setFiles] = useState([])
 	const [convertOptions, setConvertOptions] = useStored('lightbench.tools.convert', CONVERT_DEFAULTS)
 	const [collageOptions, setCollageOptions] = useStored('lightbench.tools.collage', COLLAGE_DEFAULTS)
+	const [canvasOptions, setCanvasOptions] = useStored('lightbench.tools.canvas', CANVAS_DEFAULTS)
+	const [placed, setPlaced] = useState([])
 	const [splitOptions, setSplitOptions] = useStored('lightbench.tools.split', SPLIT_DEFAULTS)
 	const [save, setSave] = useStored('lightbench.tools.save', { mode: 'download', folder: '' })
 	const [dragging, setDragging] = useState(false)
@@ -44,7 +48,7 @@ export default function ToolsPage({ system }) {
 		})])
 	}, [toast])
 	const remove = (id) => { URL.revokeObjectURL(urls.current.get(id)); urls.current.delete(id); setFiles((current) => current.filter((entry) => entry.id !== id)) }
-	const clear = () => { urls.current.forEach((url) => URL.revokeObjectURL(url)); urls.current.clear(); setFiles([]) }
+	const clear = () => { setPlaced([]); urls.current.forEach((url) => URL.revokeObjectURL(url)); urls.current.clear(); setFiles([]) }
 	const move = (index, step) => setFiles((current) => { const copy = [...current]; [copy[index], copy[index + step]] = [copy[index + step], copy[index]]; return copy })
 	useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
@@ -53,7 +57,7 @@ export default function ToolsPage({ system }) {
 		onDragLeave: () => setDragging(false),
 		onDrop: (event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files) },
 	}
-	const current = tool in { convert: 1, collage: 1, split: 1, palette: 1 } ? tool : 'convert'
+	const current = tool in { convert: 1, collage: 1, canvas: 1, split: 1, palette: 1 } ? tool : 'convert'
 
 	return (
 		<div className="space-y-6" {...dropProps}>
@@ -91,6 +95,7 @@ export default function ToolsPage({ system }) {
 					{current !== 'palette' && <div className="max-w-md"><SaveTo local={local} save={save} setSave={setSave} /></div>}
 					{current === 'convert' && <ConvertPanel files={files} options={{ ...CONVERT_DEFAULTS, ...convertOptions }} setOptions={setConvertOptions} save={save} local={local} />}
 					{current === 'collage' && <CollagePanel files={files} options={{ ...COLLAGE_DEFAULTS, ...collageOptions }} setOptions={setCollageOptions} save={save} local={local} />}
+					{current === 'canvas' && <CanvasPanel files={files} options={{ ...CANVAS_DEFAULTS, ...canvasOptions }} setOptions={setCanvasOptions} placed={placed} setPlaced={setPlaced} onRemove={remove} save={save} local={local} />}
 					{current === 'split' && <SplitPanel entry={files[0]} options={{ ...SPLIT_DEFAULTS, ...splitOptions }} setOptions={setSplitOptions} save={save} local={local} />}
 					{current === 'palette' && <PalettePanel entry={files[0]} />}
 				</section>

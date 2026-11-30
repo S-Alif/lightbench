@@ -112,3 +112,108 @@ def split_sheet(picture: Image.Image, options: SplitOptions) -> list[tuple[str, 
                    (column + 1) * width // options.columns, (row + 1) * height // options.rows)
             tiles.append((f"tile-r{row + 1}-c{column + 1}", picture.crop(box)))
     return tiles
+
+
+# ---- free canvas: pictures placed by hand, positions as fractions of the canvas
+MIN_ITEM = 0.03        # no picture can be smaller than 3% of the canvas on a side
+MAX_ITEMS = 60
+
+
+@dataclass
+class CanvasItem:
+    file: int                      # index into the uploaded pictures
+    x: float                       # top-left, 0..1 of the canvas
+    y: float
+    w: float
+    h: float
+    fit: str = "cover"
+    radius: float = 0.0            # 0..50 (% of the picture's shorter side; 50 = round)
+    border: float = 0.0            # 0..0.03 of the canvas width, drawn inside the picture's box
+    border_colour: str = "#ffffff"
+
+
+@dataclass
+class CanvasOptions:
+    width: int = 1080
+    height: int = 1080
+    background: str = "#ffffff"
+    transparent: bool = False
+    fmt: str = "jpg"
+    quality: int = 92
+    items: list = None             # drawn in this order, so later ones sit on top
+
+    @classmethod
+    def from_dict(cls, raw: dict | None, picture_count: int) -> "CanvasOptions":
+        raw = raw or {}
+        options = cls()
+        options.width, options.height = (min(8000, max(200, int(round(float(raw.get(key, 1080)))))) for key in ("width", "height"))
+        options.quality = min(100, max(1, int(round(float(raw.get("quality", options.quality))))))
+        options.background, options.fmt = str(raw.get("background", options.background)), str(raw.get("fmt", options.fmt))
+        options.transparent = bool(raw.get("transparent", False))
+        if options.fmt not in ("jpg", "png"):
+            raise ValueError("Format must be jpg or png")
+        if options.transparent:
+            options.fmt = "png"
+        hex_to_rgb(options.background)
+        if options.width * options.height > MAX_PIXELS:
+            raise ValueError("That canvas is too large.")
+        listed = raw.get("items")
+        if not isinstance(listed, list) or not 1 <= len(listed) <= MAX_ITEMS:
+            raise ValueError(f"Place between 1 and {MAX_ITEMS} pictures on the canvas.")
+        options.items = []
+        for entry in listed:
+            item = CanvasItem(file=int(entry["file"]), x=float(entry["x"]), y=float(entry["y"]), w=float(entry["w"]), h=float(entry["h"]),
+                              fit=str(entry.get("fit", "cover")), radius=float(entry.get("radius", 0)), border=float(entry.get("border", 0)),
+                              border_colour=str(entry.get("border_colour", "#ffffff")))
+            if not 0 <= item.file < picture_count:
+                raise ValueError("A placed picture is missing from the upload.")
+            if item.fit not in ("cover", "contain"):
+                raise ValueError("Unknown fit")
+            hex_to_rgb(item.border_colour)
+            item.w, item.h = min(1.0, max(MIN_ITEM, item.w)), min(1.0, max(MIN_ITEM, item.h))     # the rules: not too small, not bigger than the canvas
+            item.x, item.y = min(1 - item.w, max(0.0, item.x)), min(1 - item.h, max(0.0, item.y))  # and always inside it
+            item.radius, item.border = min(50.0, max(0.0, item.radius)), min(0.03, max(0.0, item.border))
+            options.items.append(item)
+        return options
+
+
+def _rounded_mask(size: tuple[int, int], radius: float) -> Image.Image:
+    """anti-aliased rounded rectangle, drawn 4x bigger and shrunk."""
+    from PIL import ImageDraw
+    scale = 4
+    big = Image.new("L", (size[0] * scale, size[1] * scale), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, size[0] * scale - 1, size[1] * scale - 1), radius=radius * scale, fill=255)
+    return big.resize(size, Image.LANCZOS)
+
+
+def make_canvas(pictures: list[Image.Image], options: CanvasOptions) -> Image.Image:
+    from PIL import ImageChops
+    colour = hex_to_rgb(options.background)
+    sheet = Image.new("RGBA", (options.width, options.height), (0, 0, 0, 0) if options.transparent else colour + (255,))
+    for item in options.items:
+        w, h = max(1, round(item.w * options.width)), max(1, round(item.h * options.height))
+        x, y = round(item.x * options.width), round(item.y * options.height)
+        border = round(item.border * options.width)
+        border = min(border, (min(w, h) - 1) // 2)
+        radius = item.radius / 100 * min(w, h)
+        inner_w, inner_h = w - 2 * border, h - 2 * border
+        picture = picture_fit(pictures[item.file], (inner_w, inner_h), item.fit)
+        mask = _rounded_mask((inner_w, inner_h), max(0.0, radius - border))
+        picture.putalpha(ImageChops.multiply(picture.getchannel("A"), mask))
+        tile = Image.new("RGBA", (w, h), hex_to_rgb(item.border_colour) + (255,)) if border else Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        if border:
+            tile.putalpha(_rounded_mask((w, h), radius))
+        tile.alpha_composite(picture, (border, border))
+        sheet.alpha_composite(tile, (x, y))
+    return sheet if options.transparent else flatten(sheet, colour)
+
+
+def picture_fit(picture: Image.Image, size: tuple[int, int], fit: str) -> Image.Image:
+    """RGBA picture exactly `size`; contain leaves the spare area transparent."""
+    cell = picture.convert("RGBA")
+    if fit == "cover":
+        return ImageOps.fit(cell, size, Image.LANCZOS)
+    contained = ImageOps.contain(cell, size, Image.LANCZOS)
+    holder = Image.new("RGBA", size, (0, 0, 0, 0))
+    holder.alpha_composite(contained, ((size[0] - contained.width) // 2, (size[1] - contained.height) // 2))
+    return holder

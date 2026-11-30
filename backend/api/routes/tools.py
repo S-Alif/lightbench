@@ -58,19 +58,27 @@ async def split(request):
     return await _single(request, tools_service.split)
 
 
-async def collage(request):
+async def _many(request, work):
     try:
         form, raw_options, save_to = await _read_form(request)
         uploads = [upload for upload in form.getlist("files") if hasattr(upload, "read")]
         files = [(safe_name(upload.filename or "image"), await upload.read()) for upload in uploads]
-        output = await run_in_threadpool(tools_service.collage, files, raw_options, save_to)
+        output = await run_in_threadpool(work, files, raw_options, save_to)
     except PermissionError as denied:
         return error_response(str(denied), 403)
-    except (ValueError, TypeError) as bad_input:
-        return error_response(str(bad_input))
+    except (ValueError, TypeError, KeyError) as bad_input:
+        return error_response(str(bad_input) if not isinstance(bad_input, KeyError) else "A placed picture is incomplete.")
     except OSError:
         return error_response("One of the files could not be read as an image.", 415)
     return _answer(output)
+
+
+async def collage(request):
+    return await _many(request, tools_service.collage)
+
+
+async def canvas(request):
+    return await _many(request, tools_service.canvas)
 
 
 async def palette(request):

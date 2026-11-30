@@ -7,7 +7,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..core.tools import (CollageOptions, ConvertOptions, SplitOptions, convert_image, extract_palette, make_collage,
+from ..core.tools import (CanvasOptions, CollageOptions, make_canvas, ConvertOptions, SplitOptions, convert_image, extract_palette, make_collage,
                           open_image, resolve_folder, split_sheet, write_into_folder)
 from ..core.tools.common import SUPPORTED_SAVE
 
@@ -69,6 +69,21 @@ def collage(files: list[tuple[str, bytes]], raw_options: dict, save_to: str | No
         else:
             sheet.save(buffer, "JPEG", quality=options.quality, optimize=True, progressive=True)
     return _finish(ToolOutput(f"collage.{options.fmt}", buffer.getvalue(), options.fmt, sheet.width, sheet.height), folder)
+
+
+def canvas(files: list[tuple[str, bytes]], raw_options: dict, save_to: str | None = None) -> ToolOutput:
+    options = CanvasOptions.from_dict(raw_options, len(files))
+    folder = resolve_folder(save_to) if save_to else None
+    for _, data in files:
+        _check(data)
+    with _lock:
+        sheet = make_canvas([open_image(data) for _, data in files], options)
+        buffer = io.BytesIO()
+        if options.fmt == "png":
+            sheet.save(buffer, "PNG", optimize=True)
+        else:
+            sheet.save(buffer, "JPEG", quality=options.quality, optimize=True, progressive=True)
+    return _finish(ToolOutput(f"canvas.{options.fmt}", buffer.getvalue(), options.fmt, sheet.width, sheet.height), folder)
 
 
 def split(data: bytes, name: str, raw_options: dict, save_to: str | None = None) -> ToolOutput:

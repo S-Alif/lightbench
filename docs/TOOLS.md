@@ -16,3 +16,11 @@ Details that matter: the camera's rotation flag is applied to the pixels before 
 `save_to` (tools) writes the results into a folder on the computer that runs the app instead of returning them. Requests from other computers get 403. Names are never overwritten (`name-2.png`). Upscale jobs can be kept in a folder of your choice too: see `JOB_LOCATIONS.md`.
 
 API: `POST /api/tools/{convert,collage,split,palette}`.
+
+## Canvas
+
+`POST /api/tools/canvas` (multi-file, like collage). Pictures are placed by hand on a canvas; the browser view is a preview and the server renders the real file from the saved positions.
+
+Options: `width`, `height` (200..8000 px), `background`, `transparent`, `fmt` (jpg|png), `quality`, and `items` (1..60, drawn in order, so later ones sit on top). Each item: `file` (index of the uploaded picture), `x`, `y`, `w`, `h` (fractions of the canvas), `fit` (cover|contain), `radius` (0..50, % of the shorter side), `border` (0..0.03 of the canvas width), `border_colour`.
+
+Rules enforced by the server: a picture is never smaller than 3% of the canvas and is always moved back inside it. Code: `backend/core/tools/collage.py` (`make_canvas`), UI: `frontend/src/features/tools/CanvasPanel.jsx`.

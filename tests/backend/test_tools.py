@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from backend.core.tools import (CollageOptions, ConvertOptions, SplitOptions, convert_image, extract_palette, make_collage,
+from backend.core.tools import (CanvasOptions, make_canvas, CollageOptions, ConvertOptions, SplitOptions, convert_image, extract_palette, make_collage,
                                 open_image, resolve_folder, split_sheet, write_into_folder)
 
 
@@ -129,6 +129,39 @@ class CollageTest(unittest.TestCase):
             CollageOptions.from_dict({"ratio": "5:7"})
 
 
+class CanvasTest(unittest.TestCase):
+    RED, BLUE = Image.new("RGB", (100, 100), (255, 0, 0)), Image.new("RGB", (100, 100), (0, 0, 255))
+
+    def render(self, items, **options):
+        parsed = CanvasOptions.from_dict({"width": 200, "height": 100, "items": items, **options}, 2)
+        return make_canvas([self.RED, self.BLUE], parsed)
+
+    def test_pictures_land_where_they_are_placed_and_later_ones_sit_on_top(self):
+        sheet = self.render([{"file": 0, "x": 0, "y": 0, "w": 0.5, "h": 1}, {"file": 1, "x": 0.25, "y": 0, "w": 0.5, "h": 1}])
+        self.assertEqual((sheet.getpixel((10, 50)), sheet.getpixel((60, 50)), sheet.getpixel((190, 50))), ((255, 0, 0), (0, 0, 255), (255, 255, 255)))
+
+    def test_rules_keep_pictures_inside_and_not_tiny(self):
+        options = CanvasOptions.from_dict({"items": [{"file": 0, "x": 0.9, "y": -3, "w": 0.5, "h": 0.001}]}, 1)
+        item = options.items[0]
+        self.assertEqual((item.x, item.y, item.w, item.h), (0.5, 0.0, 0.5, 0.03))
+        for bad in ({"items": []}, {"items": [{"file": 5, "x": 0, "y": 0, "w": .5, "h": .5}]}, {"items": [{"file": 0, "x": 0, "y": 0, "w": .5, "h": .5, "fit": "stretch"}]}):
+            with self.assertRaises(ValueError):
+                CanvasOptions.from_dict(bad, 1)
+
+    def test_rounded_corners_and_border(self):
+        sheet = self.render([{"file": 0, "x": 0, "y": 0, "w": 0.5, "h": 1, "radius": 50, "border": 0.03, "border_colour": "#00ff00"}], transparent=True)
+        self.assertEqual(sheet.getpixel((0, 0))[3], 0)                  # the corner is cut away
+        self.assertEqual(sheet.getpixel((50, 50)), (255, 0, 0, 255))
+        edge = sheet.getpixel((50, 1))
+        self.assertTrue(edge[1] > 200 and edge[0] < 60, edge)             # green border at the top edge
+
+    def test_contain_keeps_the_whole_picture(self):
+        wide = Image.new("RGB", (200, 50), (255, 0, 0))
+        options = CanvasOptions.from_dict({"width": 200, "height": 200, "transparent": True, "items": [{"file": 0, "x": 0, "y": 0, "w": 1, "h": 1, "fit": "contain"}]}, 1)
+        sheet = make_canvas([wide], options)
+        self.assertEqual((sheet.getpixel((100, 5))[3], sheet.getpixel((100, 100))[3]), (0, 255))
+
+
 class SplitAndPaletteTest(unittest.TestCase):
     def test_split_loses_no_pixel(self):
         picture = Image.new("RGB", (101, 53))
@@ -191,6 +224,14 @@ class EndpointTest(unittest.TestCase):
             self.assertEqual(saved.status_code, 200)
             self.assertEqual([Path(path).name for path in saved.json()["saved"]], ["a.jpg"])
             self.assertTrue((Path(folder) / "a.jpg").is_file())
+
+    def test_canvas_endpoint(self):
+        red = encode(Image.new("RGB", (60, 40), (255, 0, 0)))
+        options = {"width": 300, "height": 200, "items": [{"file": 0, "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5}]}
+        response = self.post("/api/tools/canvas", [("files", ("a.png", red, "image/png"))], options)
+        self.assertEqual((response.status_code, response.headers["x-width"], response.headers["x-height"]), (200, "300", "200"))
+        self.assertEqual(self.post("/api/tools/canvas", [("files", ("a.png", red, "image/png"))], {"items": [{"file": 3, "x": 0, "y": 0, "w": .5, "h": .5}]}).status_code, 400)
+        self.assertEqual(self.post("/api/tools/canvas", [("files", ("a.png", red, "image/png"))], {"items": [{"file": 0}]}).status_code, 400)
 
     def test_collage_split_palette(self):
         red, blue = encode(Image.new("RGB", (60, 40), (255, 0, 0))), encode(Image.new("RGB", (60, 40), (0, 0, 255)))
