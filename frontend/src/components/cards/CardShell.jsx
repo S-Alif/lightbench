@@ -1,24 +1,27 @@
 import Icon from '../icons/Icon.jsx'
 
-// one portrait (3:4) card shell shared by every card in the app - this is for a vibe coder, yes we reuse everything we can
-export function CardShell({ children, onClick, className = '', label }) {
-	const Tag = onClick ? 'button' : 'div'
+// thumbnail on top, details underneath (like Drive or Dropbox): the file name is never covered by buttons.
+// `media` fills the thumbnail, `overlay` holds small badges/buttons over it, children are the caption.
+export function CardShell({ media, overlay, onClick, label, children, className = '', ratio = 'aspect-4/3' }) {
 	return (
-		<Tag 
-			type={onClick ? 'button' : undefined} 
-			onClick={onClick} aria-label={label}
-			className={`group relative block aspect-3/4 w-full overflow-hidden rounded-2xl bg-sunken text-left ring-1 ring-line shadow-card transition 
-				${onClick ? 'hover:-translate-y-0.5 hover:ring-accent/60' : ''} ${className}`}
-		>
-			{children}
-		</Tag>
+		<div className={`group flex min-w-0 flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-line transition-colors ${onClick ? 'hover:ring-accent/60' : ''} ${className}`}>
+			<div className={`relative w-full overflow-hidden bg-sunken ${ratio}`}>
+				{media}
+				{onClick && <button type="button" onClick={onClick} aria-label={label} className="absolute inset-0 cursor-pointer" />}
+				{overlay}
+			</div>
+			<div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3">{children}</div>
+		</div>
 	)
 }
-
-export const Scrim = () => <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/.88)_0%,rgb(0_0_0/.6)_26%,rgb(0_0_0/0)_55%,rgb(0_0_0/.3)_100%)]" />
 
 export const Empty = ({ kind }) => (
 	<div className="absolute inset-0 grid place-items-center text-muted">
 		<Icon name={kind === 'video' ? 'video' : 'image'} className="size-10 opacity-50" />
 	</div>
 )
+
+// round icon button over a thumbnail
+export const overlayBtn = 'z-10 grid size-8 place-items-center rounded-lg bg-black/60 text-white backdrop-blur transition-colors hover:bg-accent hover:text-accent-ink'
+// small labelled button in a caption
+export const captionBtn = 'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] min-w-8 justify-center font-medium text-muted ring-1 ring-line transition-colors hover:bg-sunken hover:text-ink'

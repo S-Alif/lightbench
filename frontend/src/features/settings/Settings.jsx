@@ -35,7 +35,7 @@ export default function Settings({
 
 	return (
 		<fieldset disabled={disabled} className="min-w-0 space-y-5 disabled:opacity-60">
-			<Section title="Model & scale" icon="sparkles">
+			<Section title="Model & scale" icon="chip">
 				<Field label="Model" hint={custom.length ? `${custom.length} custom` : undefined}>
 					<div className="flex gap-2">
 						<select 
@@ -107,7 +107,7 @@ export default function Settings({
 				</Field>
 			</Section>
 
-			<Section title="Output" icon="image">
+			<Section title="Output" icon="download">
 				<Field label="Image format">
 					<Seg 
 						label="Image format" 
@@ -136,7 +136,7 @@ export default function Settings({
 
 			<Section 
 				title="Watermark" 
-				icon="sparkles"
+				icon="image"
 				aside={<span className={`text-xs font-medium ${opts.wm_on ? 'text-accent' : 'text-muted'}`}>{opts.wm_on ? 'On' : 'Off'}</span>}
 			>
 				<Switch 

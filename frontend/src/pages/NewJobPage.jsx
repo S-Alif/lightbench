@@ -5,6 +5,7 @@ import MetadataDialog from '../features/metadata/MetadataDialog.jsx'
 import { api } from '../api/client.js'
 import { PickedCard } from '../components/cards/PickedCard.jsx'
 import { ResultCard } from '../components/cards/ResultCard.jsx'
+import { Workspace } from '../components/layout/Workspace.jsx'
 import RunPanel from '../components/jobs/RunPanel.jsx'
 import { fileState } from '../lib/runStats.js'
 import Icon from '../components/icons/Icon.jsx'
@@ -132,102 +133,93 @@ export default function NewJobPage({
 		opts.wm_on && opts.wm.text.trim() ? 'watermark' : null,
 	].filter(Boolean).join('  ·  ')
 
+	const gridCls = 'grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4'
 	return (
 		<>
-			<div className="mb-8">
-				<h1 className="text-3xl font-semibold tracking-tight">New job</h1>
-				<p className="mt-2 max-w-2xl text-muted">Add images or videos, choose how to upscale them, and optionally stamp a watermark. Everything stays on this computer.</p>
-			</div>
+			<Workspace
+				title="New job"
+				description="Add images or videos, choose how to upscale them, and optionally stamp a watermark. Everything stays on this computer."
+				actions={files.length > 0 && !run && <button type="button" className={btn('ghost', 'sm')} onClick={clear}>Clear all</button>}
+				panelTitle="Job settings"
+				panel={
+					<Settings
+						opts={opts}
+						setOpts={setOpts}
+						models={models}
+						modelsDir={modelsDir}
+						onRefreshModels={onRefreshModels}
+						refreshing={refreshing}
+						disabled={Boolean(run)}
+						local={Boolean(system?.local)}
+						sourceSize={firstFileSize && editedSize(firstFileSize.width, firstFileSize.height, edits[firstFile?.id])}
+					/>
+				}
+				panelFooter={!run && (
+					<>
+						<div className="min-w-0">
+							<p className="tnum text-sm font-medium">{summary}</p>
+							{blocker && files.length > 0 && <p className="mt-1 text-[13px] text-bad">{blocker}</p>}
+						</div>
+						<button type="button" className={btn('primary', 'lg', 'w-full')} disabled={!files.length || !!blocker} onClick={start}>
+							<Icon name="sparkles" className="size-5" />{files.length ? `Process ${plural(files.length, lock)}` : 'Add files to start'}
+						</button>
+					</>
+				)}
+			>
+				{run && <RunPanel run={run} onCancel={onCancelRun} onView={onViewRun} onNewBatch={startNewBatch} onDismiss={onDismissRun} />}
 
-			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-10">
-				<div className="min-w-0 space-y-6">
-
-					{run && (
-						<RunPanel run={run} onCancel={onCancelRun} onView={onViewRun} onNewBatch={startNewBatch} onDismiss={onDismissRun} />
-					)}
-
-					{/* file input */}
-					{!run && <div
+				{/* file input */}
+				{!run && (
+					<div
 						role="button" tabIndex={0} aria-label="Add files"
 						onClick={() => input.current.click()}
 						onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), input.current.click())}
 						onDragOver={(event) => { event.preventDefault(); setOver(true) }}
 						onDragLeave={() => setOver(false)}
 						onDrop={(event) => { event.preventDefault(); setOver(false); add(event.dataTransfer.files) }}
-						className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed text-center transition ${over ? 'border-accent bg-accent/10' : 'border-line bg-surface/60 hover:border-accent/60 hover:bg-surface'} ${files.length ? 'px-6 py-8' : 'px-6 py-20'}`}>
-						<input 
-							ref={input} 
-							type="file" 
-							hidden 
-							multiple 
-							accept={accept} 
-							onChange={(event) => { add(event.target.files); event.target.value = '' }} 
-						/>
-						<span className={`grid place-items-center rounded-2xl bg-accent/15 text-accent ${files.length ? 'size-12' : 'size-16'}`}><Icon name="upload" className={files.length ? 'size-6' : 'size-8'} /></span>
-						<div>
-							<p className={`font-semibold ${files.length ? 'text-base' : 'text-xl'}`}>{files.length ? `Add more ${lock}s` : 'Drop images or videos here'}</p>
-							<p className="mt-1 text-sm text-muted">or click to browse{!files.length && ' · paste works too'}</p>
-						</div>
-						{!files.length && (
-							<p className="mt-1 text-xs text-muted">
-								{IMG_EXT.map((event) => event.slice(1)).join(', ')} · {VID_EXT.map((event) => event.slice(1)).join(', ')}
-							</p>
+						className={`cursor-pointer rounded-xl border border-dashed transition-colors ${over ? 'border-accent bg-accent/10' : 'border-line bg-surface/60 hover:border-accent/60 hover:bg-surface'} ${files.length ? 'flex items-center gap-4 px-4 py-3.5' : 'grid min-h-[22rem] place-items-center px-6 py-16 text-center md:min-h-[calc(100dvh-16rem)]'}`}>
+						<input ref={input} type="file" hidden multiple accept={accept} onChange={(event) => { add(event.target.files); event.target.value = '' }} />
+						{files.length ? (
+							<>
+								<span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent"><Icon name="plus" className="size-5" /></span>
+								<div className="min-w-0">
+									<p className="text-sm font-medium">Add more {lock}s</p>
+									<p className="text-xs text-muted">Drop them here or click to browse</p>
+								</div>
+							</>
+						) : (
+							<div className="space-y-4">
+								<span className="mx-auto grid size-14 place-items-center rounded-xl bg-accent/15 text-accent"><Icon name="upload" className="size-7" /></span>
+								<div>
+									<p className="text-lg font-semibold">Drop images or videos here</p>
+									<p className="mt-1 text-sm text-muted">or click to browse · paste works too</p>
+								</div>
+								<p className="mx-auto max-w-md text-xs text-muted">
+									{IMG_EXT.map((event) => event.slice(1)).join(', ')} · {VID_EXT.map((event) => event.slice(1)).join(', ')}
+								</p>
+							</div>
 						)}
-					</div>}
-
-					{notice && (
-						<p role="alert" className="flex gap-3 rounded-2xl bg-warn/12 p-4 text-sm text-warn ring-1 ring-warn/30">
-							<Icon name="alert" className="mt-0.5 size-4 shrink-0" />{notice}
-						</p>
-					)}
-
-					{files.length > 0 && (
-						<ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-4">
-							{files.map((pickedFile, index) => <li key={pickedFile.id} className="min-w-0"><PickedCard pickedFile={pickedFile} edited={Boolean(edits[pickedFile.id])} state={fileState(run, index)} onEdit={() => setEditingId(pickedFile.id)} onInfo={() => setInfoFile(pickedFile)} onRemove={() => remove(pickedFile.id)} /></li>)}
-						</ul>
-					)}
-					{/* the page was left and reopened mid-job, so the picked files are gone: show the job's own cards */}
-					{run?.job && files.length === 0 && (
-						<ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-4">
-							{run.job.items.map((item) => <li key={item.id} className="min-w-0"><ResultCard jobId={run.job.id} item={item} /></li>)}
-						</ul>
-					)}
-				</div>
-
-				<aside className="min-w-0">
-					<Settings 
-						opts={opts} 
-						setOpts={setOpts} 
-						models={models} 
-						modelsDir={modelsDir} 
-						onRefreshModels={onRefreshModels} 
-						refreshing={refreshing} 
-						disabled={Boolean(run)}
-						local={Boolean(system?.local)}
-						sourceSize={firstFileSize && editedSize(firstFileSize.width, firstFileSize.height, edits[firstFile?.id])}
-					/>
-				</aside>
-			</div>
-
-			{!run && <div className="sticky bottom-4 z-30 mt-10">
-				<div className="flex flex-col gap-4 rounded-2xl bg-surface/95 p-4 ring-1 ring-line shadow-2xl backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6">
-					<div className="min-w-0">
-						<p className="tnum truncate text-[15px] font-medium">{summary}</p>
-						{blocker && files.length > 0 && <p className="mt-0.5 text-sm text-bad">{blocker}</p>}
 					</div>
-					<div className="flex shrink-0 gap-2.5">
-						{files.length > 0 && <button type="button" className={btn('ghost')} onClick={clear}>Clear all</button>}
-						<button 
-							type="button" 
-							className={btn('primary', 'lg')} 
-							disabled={!files.length || !!blocker} 
-							onClick={start}
-						>
-							<Icon name="sparkles" className="size-5" />{files.length ? `Process ${plural(files.length, lock)}` : 'Add files to start'}
-						</button>
-					</div>
-				</div>
-			</div>}
+				)}
+
+				{notice && (
+					<p role="alert" className="flex gap-3 rounded-lg bg-surface p-3.5 text-sm ring-1 ring-line">
+						<Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warn" />{notice}
+					</p>
+				)}
+
+				{files.length > 0 && (
+					<ul className={gridCls}>
+						{files.map((pickedFile, index) => <li key={pickedFile.id} className="min-w-0"><PickedCard pickedFile={pickedFile} edited={Boolean(edits[pickedFile.id])} state={fileState(run, index)} onEdit={() => setEditingId(pickedFile.id)} onInfo={() => setInfoFile(pickedFile)} onRemove={() => remove(pickedFile.id)} /></li>)}
+					</ul>
+				)}
+				{/* the page was left and reopened mid-job, so the picked files are gone: show the job's own cards */}
+				{run?.job && files.length === 0 && (
+					<ul className={gridCls}>
+						{run.job.items.map((item) => <li key={item.id} className="min-w-0"><ResultCard jobId={run.job.id} item={item} /></li>)}
+					</ul>
+				)}
+			</Workspace>
 			{infoFile && <MetadataDialog title={infoFile.file.name} load={() => api.inspect(infoFile.file)} onClose={() => setInfoFile(null)} />}
 			{editingId && (
 				<CropEditor

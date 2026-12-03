@@ -1,3 +1,4 @@
+import { EmptyStage, InPanel } from '../../components/layout/Workspace.jsx'
 import { useState } from 'react'
 import { api } from '../../api/client.js'
 import Icon from '../../components/icons/Icon.jsx'
@@ -30,8 +31,8 @@ export function SplitPanel({ entry, options, setOptions, save, local }) {
 	}
 
 	return (
-		<div className="grid gap-6 md:grid-cols-[18rem_1fr]">
-			<div className="space-y-5">
+		<>
+			<InPanel><div className="space-y-5">
 				<div className="grid grid-cols-2 gap-3">
 					<NumberBox label="Rows" value={options.rows} onChange={(value) => set({ rows: value })} suffix="" />
 					<NumberBox label="Columns" value={options.columns} onChange={(value) => set({ columns: value })} suffix="" />
@@ -39,8 +40,8 @@ export function SplitPanel({ entry, options, setOptions, save, local }) {
 				<Field label="Format"><Seg label="Format" value={options.fmt} onChange={(fmt) => set({ fmt })} options={[['png', 'PNG'], ['jpg', 'JPG'], ['webp', 'WebP']]} /></Field>
 				<button type="button" disabled={!entry || busy || rows * columns < 2 || folderMissing(save, local)} onClick={run} className={`${btn('primary', 'md')} w-full`}><Icon name="download" className="size-4" />{busy ? 'Working…' : `Cut into ${rows * columns} tiles`}</button>
 				{message.text && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-ok'}`}>{message.text}</p>}
-			</div>
-			<div className="grid place-items-center rounded-2xl bg-sunken p-3 ring-1 ring-line">
+			</div></InPanel>
+			<div className="grid place-items-center rounded-xl bg-sunken p-3 ring-1 ring-line">
 				{entry && (
 					<div className="relative inline-block leading-none">
 						<img src={entry.url} alt="Preview" className="max-h-[60vh] max-w-full" />
@@ -51,6 +52,6 @@ export function SplitPanel({ entry, options, setOptions, save, local }) {
 					</div>
 				)}
 			</div>
-		</div>
+		</>
 	)
 }

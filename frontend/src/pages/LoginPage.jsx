@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client.js'
+import { Logo } from '../components/layout/Logo.jsx'
 import Icon from '../components/icons/Icon.jsx'
 import { btn } from '../components/ui/buttonStyles.js'
 import { inputCls } from '../components/ui/Field.jsx'
@@ -25,9 +26,9 @@ export default function LoginPage({ onLoggedIn }) {
 
 	return (
 		<main className="grid min-h-[calc(100vh-2.25rem)] place-items-center px-4">
-			<form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-3xl bg-surface p-7 ring-1 ring-line shadow-xl">
+			<form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-3xl bg-surface p-7 ring-1 ring-line">
 				<div className="flex items-center gap-3">
-					<span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-ink shadow-sm"><Icon name="sparkles" className="size-5" /></span>
+					<Logo className="size-9" />
 					<h1 className="text-xl font-semibold tracking-tight">Lightbench</h1>
 				</div>
 				<div>

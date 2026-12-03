@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LOCKED_EVENT, api } from './api/client.js'
+import { Logo } from './components/layout/Logo.jsx'
 import Icon from './components/icons/Icon.jsx'
 import { Banner } from './components/layout/Banner.jsx'
 import { FreeNotice } from './components/layout/FreeNotice.jsx'
@@ -19,7 +20,7 @@ import NewJobPage from './pages/NewJobPage.jsx'
 // main app
 export default function App() {
 	const route = useHashRoute()
-	const [theme, setTheme] = useStored('upscaler.theme', 'system')
+	const [theme, setTheme] = useStored('upscaler.theme', 'dark')
 	const [opts, setOpts] = useStored('upscaler.options.v2', DEFAULTS)
 	const [system, setSystem] = useState(null)
 	const [models, setModels] = useState([])
@@ -123,56 +124,54 @@ export default function App() {
 		{ href: '/vectorize', label: 'Vectorizer', short: 'Vector', icon: 'vector', active: page === 'vectorize' },
 		{ href: '/history', label: 'History', short: 'History', icon: 'history', active: page === 'history' || page === 'job', count: jobCount },
 	]
-	const navCls = (active) => `inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-medium transition ${active ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}`
+	const themeButton = (
+		<button type="button" onClick={() => setTheme(isDark ? 'light' : 'dark')} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} className={btn('ghost', 'sm', 'px-2')}>
+			<Icon name={isDark ? 'sun' : 'moon'} className="size-4.5" />
+		</button>
+	)
 
 	return (
 		<ToastProvider>
+			<a href="#content" className="skip-link">Skip to content</a>
+			<div className="md:flex md:h-dvh md:flex-col md:overflow-hidden">
 			<FreeNotice />
 
-			{/* header */}
-			<header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-md">
-				<div className="mx-auto flex h-16 max-w-420 items-center gap-2 px-4 sm:gap-4 sm:px-8">
-					<a 
-						href="/" 
-						className="flex shrink-0 items-center gap-3 text-lg font-semibold tracking-tight sm:mr-2"
-						aria-label="Lightbench home" 
-					>
-						<span className="grid size-9 place-items-center rounded-xl bg-accent text-accent-ink shadow-sm"><Icon name="sparkles" className="size-5" /></span>
-						<span className="hidden sm:inline">Lightbench</span>
-					</a>
+			{/* phone: slim top bar, tabs at the bottom */}
+			<header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-bg/90 px-4 backdrop-blur md:hidden">
+				<a href="/" aria-label="Lightbench home" className="flex items-center gap-2.5 font-semibold tracking-tight"><Logo className="size-7" />Lightbench</a>
+				{themeButton}
+			</header>
 
-					{/* navs: top bar from tablet width up, bottom tab bar on phones */}
-					<nav className="hidden min-w-0 gap-1 sm:flex" aria-label="Main">
+			<div className="md:flex md:min-h-0 md:flex-1">
+				{/* desktop: sidebar, the way editors and dev tools do it */}
+				<aside className="hidden shrink-0 border-r border-line md:flex md:w-56 md:flex-col md:gap-6 md:overflow-y-auto md:px-3 md:py-5">
+					<a href="/" aria-label="Lightbench home" className="flex items-center gap-2.5 px-2 text-[15px] font-semibold tracking-tight"><Logo className="size-7" />Lightbench</a>
+					<nav className="flex flex-col gap-0.5" aria-label="Main">
 						{navItems.map((item) => (
-							<a key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
-								<Icon name={item.icon} className="size-4" />{item.label}
-								{item.count > 0 && <span className="tnum rounded-full bg-accent/15 px-2 text-xs text-accent">{item.count}</span>}
+							<a key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined}
+								className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors ${item.active ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken/70 hover:text-ink'}`}>
+								<Icon name={item.icon} className={`size-4 ${item.active ? 'text-accent' : ''}`} />
+								<span className="flex-1">{item.label}</span>
+								{item.count > 0 && <span className="tnum text-xs text-muted">{item.count}</span>}
 							</a>
 						))}
 					</nav>
-					<div className="ml-auto flex items-center gap-3">
+					<div className="mt-auto space-y-1 border-t border-line pt-3">
 						<Device system={system} />
-						{auth.required && !auth.local && <button type="button" onClick={logOut} className={btn('ghost', 'sm')}>Log out</button>}
-						<button 
-							type="button" 
-							onClick={() => setTheme(isDark ? 'light' : 'dark')} 
-							aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-							className={btn('ghost', 'sm', 'px-2.5')}
-						>
-							<Icon name={isDark ? 'sun' : 'moon'} className="size-5" />
-						</button>
+						<div className="flex items-center justify-between">
+							{themeButton}
+							{auth.required && !auth.local && <button type="button" onClick={logOut} className={btn('ghost', 'sm')}>Log out</button>}
+						</div>
 					</div>
-				</div>
-			</header>
+				</aside>
 
 			{/* main content */}
-			<main className="mx-auto max-w-420 px-4 pb-28 pt-8 sm:px-8 sm:pb-16 sm:pt-12">
-				{system?.error && <Banner>{system.error}</Banner>}
-				{system && !system.error && system.backend === 'CPU' && 
-					<Banner tone="info">
-						No GPU detected, so everything runs on the CPU. It works, just slowly, especially for video.
-					</Banner>
-				}
+			<main id="content" tabIndex={-1} className="min-w-0 pb-24 outline-none md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0">
+				{(system?.error || (system && !system.error && system.backend === 'CPU')) && (
+					<div className="px-4 pt-4 sm:px-6 lg:px-8 md:shrink-0 [&>p]:mb-0">
+						{system.error ? <Banner>{system.error}</Banner> : <Banner tone="info">No GPU detected, so everything runs on the CPU. It works, just slowly, especially for video.</Banner>}
+					</div>
+				)}
 
 				{page === 'history' && <HistoryPage system={system} />}
 				{page === 'vectorize' && <VectorizePage />}
@@ -195,12 +194,14 @@ export default function App() {
 					/>
 				)}
 			</main>
+			</div>
+			</div>
 			{/* phone tab bar: big targets at the thumb */}
-			<nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden" aria-label="Main">
+			<nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden" aria-label="Main">
 				<div className="mx-auto grid max-w-md grid-cols-4">
 					{navItems.map((item) => (
 						<a key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined} className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition ${item.active ? 'text-accent' : 'text-muted active:text-ink'}`}>
-							<span className={`relative grid h-7 w-12 place-items-center rounded-full transition ${item.active ? 'bg-accent/15' : ''}`}>
+							<span className={`relative grid h-7 w-12 place-items-center rounded-lg transition-colors ${item.active ? 'bg-accent/15' : ''}`}>
 								<Icon name={item.icon} className="size-5" />
 								{item.count > 0 && <span className="tnum absolute -right-1 -top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 text-accent-ink">{item.count}</span>}
 							</span>

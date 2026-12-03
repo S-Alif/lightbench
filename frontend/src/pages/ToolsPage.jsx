@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from '../components/icons/Icon.jsx'
 import { btn } from '../components/ui/buttonStyles.js'
-import { Seg } from '../components/ui/Seg.jsx'
+import { Workspace } from '../components/layout/Workspace.jsx'
 import { useToast } from '../components/ui/Toast.jsx'
 import { CanvasPanel, CANVAS_DEFAULTS } from '../features/tools/CanvasPanel.jsx'
 import { CollagePanel, COLLAGE_DEFAULTS } from '../features/tools/CollagePanel.jsx'
@@ -60,46 +60,53 @@ export default function ToolsPage({ system }) {
 	const current = tool in { convert: 1, collage: 1, canvas: 1, split: 1, palette: 1 } ? tool : 'convert'
 
 	return (
-		<div className="space-y-6" {...dropProps}>
-			<div>
-				<h1 className="text-2xl font-semibold tracking-tight">Picture tools</h1>
-				<p className="mt-1 text-sm text-muted">Everyday jobs for pictures. Runs on your computer; nothing is kept after you download or save the results.</p>
-			</div>
-
-			{files.length === 0 ? (
-				<button type="button" onClick={() => inputRef.current?.click()} className={`grid h-56 w-full place-items-center rounded-3xl border-2 border-dashed text-center transition ${dragging ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:bg-sunken'}`}>
-					<span className="space-y-2">
-						<Icon name="upload" className="mx-auto size-8 text-muted" />
-						<span className="block font-medium">Drop pictures here or click to choose</span>
-						<span className="block text-sm text-muted">JPG, PNG, WebP, BMP and TIFF</span>
-					</span>
-				</button>
-			) : (
-				<div className={`space-y-3 rounded-3xl bg-surface p-4 ring-1 ${dragging ? 'ring-2 ring-accent' : 'ring-line'}`}>
-					<FileStrip files={files} onRemove={remove} onMove={current === 'collage' ? move : undefined} />
-					<div className="flex gap-2">
-						<button type="button" onClick={() => inputRef.current?.click()} className={btn('secondary', 'sm')}><Icon name="plus" className="size-4" />Add more</button>
-						<button type="button" onClick={clear} className={btn('ghost', 'sm')}>Clear all</button>
-					</div>
+		<Workspace
+			title="Picture tools"
+			description="Everyday jobs for pictures. Runs on your computer; nothing is kept after you download or save the results."
+			actions={files.length > 0 && (
+				<>
+					<button type="button" onClick={() => inputRef.current?.click()} className={btn('secondary', 'sm')}><Icon name="plus" className="size-4" />Add pictures</button>
+					<button type="button" onClick={clear} className={btn('ghost', 'sm')}>Clear all</button>
+				</>
+			)}
+			panelTitle="Tool options"
+			panel={files.length === 0 && <p className="text-sm text-muted">Add some pictures and the options for <b className="text-ink">{TOOLS.find(([key]) => key === current)[1]}</b> appear here.</p>}
+			panelFooter={files.length > 0 && current !== 'palette' && local ? <SaveTo local={local} save={save} setSave={setSave} /> : null}
+		>
+			<div {...dropProps} className="space-y-5">
+				<div role="tablist" aria-label="Tool" className="flex gap-1 overflow-x-auto border-b border-line">
+					{TOOLS.map(([key, label]) => (
+						<button key={key} type="button" role="tab" aria-selected={current === key} onClick={() => setTool(key)}
+							className={`-mb-px h-10 shrink-0 border-b-2 px-3.5 text-sm font-medium transition-colors ${current === key ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>
+					))}
 				</div>
-			)}
-			<input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
-
-			<div className="space-y-2">
-				<div className="max-w-2xl"><Seg label="Tool" value={current} onChange={setTool} options={TOOLS} /></div>
 				<p className="text-sm text-muted">{INFO[current]}</p>
-			</div>
 
-			{files.length > 0 && (
-				<section className="space-y-6 rounded-3xl bg-surface p-5 ring-1 ring-line sm:p-6">
-					{current !== 'palette' && <div className="max-w-md"><SaveTo local={local} save={save} setSave={setSave} /></div>}
-					{current === 'convert' && <ConvertPanel files={files} options={{ ...CONVERT_DEFAULTS, ...convertOptions }} setOptions={setConvertOptions} save={save} local={local} />}
-					{current === 'collage' && <CollagePanel files={files} options={{ ...COLLAGE_DEFAULTS, ...collageOptions }} setOptions={setCollageOptions} save={save} local={local} />}
-					{current === 'canvas' && <CanvasPanel files={files} options={{ ...CANVAS_DEFAULTS, ...canvasOptions }} setOptions={setCanvasOptions} placed={placed} setPlaced={setPlaced} onRemove={remove} save={save} local={local} />}
-					{current === 'split' && <SplitPanel entry={files[0]} options={{ ...SPLIT_DEFAULTS, ...splitOptions }} setOptions={setSplitOptions} save={save} local={local} />}
-					{current === 'palette' && <PalettePanel entry={files[0]} />}
-				</section>
-			)}
-		</div>
+				{files.length === 0 ? (
+					<button type="button" onClick={() => inputRef.current?.click()} className={`grid min-h-[20rem] w-full place-items-center rounded-xl border border-dashed text-center transition-colors md:min-h-[calc(100dvh-22rem)] ${dragging ? 'border-accent bg-accent/10' : 'border-line bg-surface/60 hover:border-accent/60 hover:bg-surface'}`}>
+						<span className="space-y-3">
+							<span className="mx-auto grid size-14 place-items-center rounded-xl bg-accent/15 text-accent"><Icon name="upload" className="size-7" /></span>
+							<span className="block text-lg font-semibold">Drop pictures here or click to choose</span>
+							<span className="block text-sm text-muted">JPG, PNG, WebP, BMP and TIFF</span>
+						</span>
+					</button>
+				) : (
+					<div className={`rounded-xl bg-surface p-4 ring-1 ${dragging ? 'ring-2 ring-accent' : 'ring-line'}`}>
+						<FileStrip files={files} onRemove={remove} onMove={current === 'collage' ? move : undefined} />
+					</div>
+				)}
+				<input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
+
+				{files.length > 0 && (
+					<>
+						{current === 'convert' && <ConvertPanel files={files} options={{ ...CONVERT_DEFAULTS, ...convertOptions }} setOptions={setConvertOptions} save={save} local={local} />}
+						{current === 'collage' && <CollagePanel files={files} options={{ ...COLLAGE_DEFAULTS, ...collageOptions }} setOptions={setCollageOptions} save={save} local={local} />}
+						{current === 'canvas' && <CanvasPanel files={files} options={{ ...CANVAS_DEFAULTS, ...canvasOptions }} setOptions={setCanvasOptions} placed={placed} setPlaced={setPlaced} onRemove={remove} save={save} local={local} />}
+						{current === 'split' && <SplitPanel entry={files[0]} options={{ ...SPLIT_DEFAULTS, ...splitOptions }} setOptions={setSplitOptions} save={save} local={local} />}
+						{current === 'palette' && <PalettePanel entry={files[0]} />}
+					</>
+				)}
+			</div>
+		</Workspace>
 	)
 }

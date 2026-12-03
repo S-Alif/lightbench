@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { JobCard } from '../components/cards/JobCard.jsx'
 import { LostJobCard } from '../components/cards/LostJobCard.jsx'
+import { Page } from '../components/layout/Workspace.jsx'
+import { Seg } from '../components/ui/Seg.jsx'
 import Icon from '../components/icons/Icon.jsx'
 import DeleteDialog from '../components/jobs/DeleteDialog.jsx'
 import { btn } from '../components/ui/buttonStyles.js'
@@ -43,46 +45,40 @@ export default function HistoryPage({ system }) {
 	const totalBytes = (data?.jobs || []).reduce((total, job) => total + job.total_bytes, 0)
 
 	return (
-		<>
-			<div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<h1 className="text-3xl font-semibold tracking-tight">History</h1>
-					<p className="mt-2 text-muted">
-						{data ? `${plural(data.jobs.length, 'job')} · ${fmtBytes(totalBytes)} on disk${data.unreachable?.length ? ` · ${data.unreachable.length} unreachable` : ''}` : 'Loading…'}
-					</p>
-				</div>
-				<div className="flex gap-1 rounded-xl bg-sunken p-1" role="tablist">
-					{TABS.map(([tabKey, tabLabel]) => (
-						<button key={tabKey} role="tab" aria-selected={tab === tabKey} onClick={() => setTab(tabKey)}
-							className={`h-9 rounded-lg px-4 text-sm font-medium transition ${tab === tabKey ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}>{tabLabel}</button>
-					))}
-				</div>
-			</div>
-
+		<Page
+			title="History"
+			description={data ? `${plural(data.jobs.length, 'job')} · ${fmtBytes(totalBytes)} on disk${data.unreachable?.length ? ` · ${data.unreachable.length} unreachable` : ''}` : 'Loading…'}
+			actions={
+				<>
+					<Seg label="Show" value={tab} onChange={setTab} options={TABS} />
+					<button type="button" className={btn('primary', 'sm')} onClick={() => navigateTo('')}><Icon name="plus" className="size-4" />New job</button>
+				</>
+			}
+		>
 			{data && (
-				<div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
-					<Icon name="folder" className="size-5 shrink-0 text-accent" />
-					<p className="text-sm text-muted">By default, jobs are stored in</p>
-					<code className="min-w-0 flex-1 basis-64 break-all font-mono text-xs">{data.data_dir}</code>
-					<button type="button" className={btn('ghost', 'sm')} onClick={async () => toast((await copyText(data.data_dir)) ? 'Path copied' : 'Could not copy', 'ok')}>
-						<Icon name="copy" className="size-4" />Copy
-					</button>
+				<div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+					<Icon name="folder" className="size-4 shrink-0" />
+					<span>Stored in</span>
+					<code className="min-w-0 break-all font-mono text-xs text-ink">{data.data_dir}</code>
+					<button type="button" className="font-medium text-accent hover:underline" onClick={async () => toast((await copyText(data.data_dir)) ? 'Path copied' : 'Could not copy', 'ok')}>Copy</button>
 				</div>
 			)}
 
-			{error && <p className="rounded-2xl bg-bad/10 p-4 text-bad" role="alert">{error}</p>}
+			{error && <p className="rounded-lg bg-bad/10 p-4 text-bad" role="alert">{error}</p>}
 
 			{data && jobs.length === 0 && lost.length === 0 && (
-				<div className="grid place-items-center rounded-3xl border-2 border-dashed border-line px-6 py-24 text-center">
-					<span className="mb-4 grid size-16 place-items-center rounded-2xl bg-sunken text-muted"><Icon name="history" className="size-8" /></span>
-					<p className="text-xl font-semibold">{data.jobs.length ? `No ${tab} jobs yet` : 'Nothing here yet'}</p>
-					<p className="mt-1 max-w-sm text-muted">Finished jobs show up here so you can come back and download them again.</p>
-					<button type="button" className={btn('primary', 'md', 'mt-6')} onClick={() => navigateTo('')}><Icon name="plus" className="size-5" />Start a job</button>
+				<div className="grid min-h-[22rem] place-items-center rounded-xl border border-dashed border-line px-6 py-16 text-center">
+					<div className="space-y-2">
+						<Icon name="history" className="mx-auto size-8 text-muted" />
+						<p className="text-lg font-semibold">{data.jobs.length ? `No ${tab} jobs yet` : 'Nothing here yet'}</p>
+						<p className="mx-auto max-w-sm text-sm text-muted">Finished jobs show up here so you can come back and download them again.</p>
+						<button type="button" className={btn('primary', 'md', 'mt-4')} onClick={() => navigateTo('')}><Icon name="plus" className="size-4" />Start a job</button>
+					</div>
 				</div>
 			)}
 
 			{(jobs.length > 0 || lost.length > 0) && (
-				<ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5">
 					{jobs.map((job) => (
 						<li key={job.id} className="min-w-0">
 							<JobCard job={job} onOpen={() => navigateTo(`job/${job.id}`)} onDelete={() => setDel(job)} />
@@ -97,11 +93,11 @@ export default function HistoryPage({ system }) {
 			)}
 
 			{/* delete dialog */}
-			<DeleteDialog 
-				job={del} 
-				onClose={() => setDel(null)} 
-				onDeleted={() => { setDel(null); load() }} 
+			<DeleteDialog
+				job={del}
+				onClose={() => setDel(null)}
+				onDeleted={() => { setDel(null); load() }}
 			/>
-		</>
+		</Page>
 	)
 }

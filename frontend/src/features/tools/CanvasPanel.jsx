@@ -6,6 +6,7 @@ import { Field, inputCls } from '../../components/ui/Field.jsx'
 import { Seg } from '../../components/ui/Seg.jsx'
 import { Switch } from '../../components/ui/Switch.jsx'
 import { downloadBlob } from '../../lib/zip.js'
+import { InPanel } from '../../components/layout/Workspace.jsx'
 import { fmtBytes } from '../../lib/format.js'
 import { Slider } from '../settings/controls.jsx'
 import { folderMissing, saveTarget } from './SaveTo.jsx'
@@ -203,8 +204,10 @@ export function CanvasPanel({ files, options, setOptions, placed, setPlaced, onR
 	const checker = { backgroundImage: 'conic-gradient(#0000000f 25%, transparent 0 50%, #0000000f 0 75%, transparent 0)', backgroundSize: '16px 16px' }
 
 	return (
-		<div className="space-y-6">
-			<div className="grid gap-6 md:grid-cols-2">
+		<>
+			<InPanel>
+				<div className="space-y-6">
+			<div className="space-y-6">
 				<div className="space-y-5">
 					<Field label="Canvas size">
 						<select value={options.preset} onChange={(event) => pickPreset(event.target.value)} aria-label="Canvas size" className="h-11 w-full rounded-xl bg-surface px-3 text-[15px] ring-1 ring-line">
@@ -239,8 +242,29 @@ export function CanvasPanel({ files, options, setOptions, placed, setPlaced, onR
 				</div>
 			</div>
 
-			<div className="rounded-2xl bg-sunken p-3 ring-1 ring-line">
-				<div className="mx-auto" style={{ width: `min(100%, calc(65vh * ${width / height}))` }}>
+			{chosen ? (
+				<div className="space-y-4 rounded-2xl bg-sunken p-4 ring-1 ring-line">
+					<Seg label="Fit" value={chosen.fit} onChange={(fit) => update(chosen.id, { fit })} options={[['cover', 'Fill (crop)'], ['contain', 'Show whole']]} />
+					<Slider label="Corners" min={0} max={50} value={chosen.radius} onChange={(radius) => update(chosen.id, { radius })} format={(value) => `${value}%`} />
+					<Slider label="Border" min={0} max={3} step={0.1} value={+(chosen.border * 100).toFixed(1)} onChange={(value) => update(chosen.id, { border: value / 100 })} format={(value) => `${value}%`} />
+					{chosen.border > 0 && <input type="color" value={chosen.border_colour} onChange={(event) => update(chosen.id, { border_colour: event.target.value })} aria-label="Border colour" className="h-10 w-full cursor-pointer rounded-xl bg-surface p-1 ring-1 ring-line" />}
+					<div className="flex flex-wrap gap-2">
+						<button type="button" onClick={() => restack(chosen.id, true)} className={btn('secondary', 'sm')}>Bring to front</button>
+						<button type="button" onClick={() => restack(chosen.id, false)} className={btn('secondary', 'sm')}>Send to back</button>
+						<button type="button" onClick={() => { onRemove(chosen.id); setSelected(null) }} className={btn('ghost', 'sm')}>Remove</button>
+					</div>
+				</div>
+			) : <p className="text-sm text-muted">Click a picture to change its fit, corners and border. Drag it to move, drag a corner dot to resize, arrow keys nudge.</p>}
+
+			<div className="flex flex-wrap items-center gap-3">
+				<button type="button" disabled={placed.length < 1 || busy || folderMissing(save, local)} onClick={make} className={btn('primary', 'md')}><Icon name="image" className="size-4" />{busy ? 'Working…' : 'Make image'}</button>
+				<span className="tnum text-sm text-muted">{width}×{height}px</span>
+			</div>
+				</div>
+			</InPanel>
+			<div className="space-y-5">
+			<div className="rounded-xl bg-sunken p-3 ring-1 ring-line">
+				<div className="mx-auto" style={{ width: `min(100%, calc((100dvh - 20rem) * ${width / height}))` }}>
 					<div ref={canvasRef} tabIndex={0} onKeyDown={onKeyDown} onPointerDown={() => setSelected(null)} className="relative w-full select-none outline-none" style={{ aspectRatio: `${width} / ${height}`, containerType: 'size', background: options.transparent ? undefined : options.background, ...(options.transparent ? checker : {}) }}>
 						<div className="absolute inset-0 overflow-hidden">
 							{placed.map((item) => (
@@ -271,34 +295,17 @@ export function CanvasPanel({ files, options, setOptions, placed, setPlaced, onR
 				</div>
 			</div>
 
-			{chosen ? (
-				<div className="space-y-4 rounded-2xl bg-sunken p-4 ring-1 ring-line md:max-w-xl">
-					<Seg label="Fit" value={chosen.fit} onChange={(fit) => update(chosen.id, { fit })} options={[['cover', 'Fill (crop)'], ['contain', 'Show whole']]} />
-					<Slider label="Corners" min={0} max={50} value={chosen.radius} onChange={(radius) => update(chosen.id, { radius })} format={(value) => `${value}%`} />
-					<Slider label="Border" min={0} max={3} step={0.1} value={+(chosen.border * 100).toFixed(1)} onChange={(value) => update(chosen.id, { border: value / 100 })} format={(value) => `${value}%`} />
-					{chosen.border > 0 && <input type="color" value={chosen.border_colour} onChange={(event) => update(chosen.id, { border_colour: event.target.value })} aria-label="Border colour" className="h-10 w-full cursor-pointer rounded-xl bg-surface p-1 ring-1 ring-line" />}
-					<div className="flex flex-wrap gap-2">
-						<button type="button" onClick={() => restack(chosen.id, true)} className={btn('secondary', 'sm')}>Bring to front</button>
-						<button type="button" onClick={() => restack(chosen.id, false)} className={btn('secondary', 'sm')}>Send to back</button>
-						<button type="button" onClick={() => { onRemove(chosen.id); setSelected(null) }} className={btn('ghost', 'sm')}>Remove</button>
-					</div>
-				</div>
-			) : <p className="text-sm text-muted">Click a picture to change its fit, corners and border. Drag it to move, drag a corner dot to resize, arrow keys nudge.</p>}
-
-			<div className="flex flex-wrap items-center gap-3">
-				<button type="button" disabled={placed.length < 1 || busy || folderMissing(save, local)} onClick={make} className={btn('primary', 'md')}><Icon name="image" className="size-4" />{busy ? 'Working…' : 'Make image'}</button>
-				<span className="tnum text-sm text-muted">{width}×{height}px</span>
-			</div>
 			{error && <p role="alert" className="rounded-xl bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
 			{result && (result.blob ? (
 				<div className="space-y-3">
-					<div className="overflow-hidden rounded-2xl bg-sunken p-3 ring-1 ring-line"><img src={result.url} alt="Result" className="mx-auto max-h-[70vh] max-w-full object-contain" /></div>
+					<div className="overflow-hidden rounded-xl bg-sunken p-3 ring-1 ring-line"><img src={result.url} alt="Result" className="mx-auto max-h-[70vh] max-w-full object-contain" /></div>
 					<div className="flex flex-wrap items-center gap-3">
 						<button type="button" onClick={() => downloadBlob(result.blob, `canvas.${result.info.ext}`)} className={btn('primary', 'md')}><Icon name="download" className="size-4" />Download</button>
 						<span className="tnum text-sm text-muted">{result.info.width}×{result.info.height} · {fmtBytes(result.blob.size)}</span>
 					</div>
 				</div>
 			) : <p className="text-sm text-ok">Saved as {result.info.saved[0]}</p>)}
-		</div>
+					</div>
+		</>
 	)
 }

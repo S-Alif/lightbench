@@ -9,7 +9,7 @@ const TONE = {
 }
 
 export function Badge({ tone = 'neutral', children, className = '' }) {
-	return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${TONE[tone]} ${className}`}>{children}</span>
+	return <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${TONE[tone]} ${className}`}>{children}</span>
 }
 
 export const STATUS = {

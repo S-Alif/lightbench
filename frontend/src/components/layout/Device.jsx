@@ -6,7 +6,7 @@ export function Device({ system }) {
 	return (
 		<span 
 			title={`torch ${system.torch || 'n/a'}`}
-			className="hidden max-w-[18rem] items-center gap-2 truncate rounded-full bg-surface px-3.5 py-2 text-sm ring-1 ring-line md:inline-flex"
+			className="flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-muted"
 		>
 			<span className={`size-2 shrink-0 rounded-full ${gpu ? 'bg-ok' : 'bg-warn'}`} />
 			<span className="truncate">{text}</span>

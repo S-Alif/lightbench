@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import Icon from '../components/icons/Icon.jsx'
 import { btn } from '../components/ui/buttonStyles.js'
+import { Workspace } from '../components/layout/Workspace.jsx'
 import { Field } from '../components/ui/Field.jsx'
 import { Seg } from '../components/ui/Seg.jsx'
 import { Switch } from '../components/ui/Switch.jsx'
@@ -18,7 +19,7 @@ export default function VectorizePage() {
 	const [file, setFile] = useState(() => takeVectorizeHandoff())
 	const [originalUrl, setOriginalUrl] = useState('')
 	const [presetKey, setPresetKey] = useState(DEFAULT_PRESET)
-	const [options, setOptions] = useState({ ...PRESETS[DEFAULT_PRESET].options, keep_transparency: true })
+	const [options, setOptions] = useState({ ...PRESETS[DEFAULT_PRESET].options, keep_transparency: true, remove_background: true, remove_enclosed: true })
 	const [result, setResult] = useState(null)
 	const [vectorUrl, setVectorUrl] = useState('')
 	const [busy, setBusy] = useState(false)
@@ -69,7 +70,7 @@ export default function VectorizePage() {
 		setFile(picked)
 	}, [toast])
 
-	const applyPreset = (key) => { setPresetKey(key); setOptions((current) => ({ ...PRESETS[key].options, keep_transparency: current.keep_transparency })) }
+	const applyPreset = (key) => { setPresetKey(key); setOptions((current) => ({ ...PRESETS[key].options, keep_transparency: current.keep_transparency, remove_background: current.remove_background, remove_enclosed: current.remove_enclosed })) }
 	const changeOption = (key, value) => { setPresetKey(''); setOptions((current) => ({ ...current, [key]: value })) }
 
 	const download = () => {
@@ -87,33 +88,21 @@ export default function VectorizePage() {
 
 	const imageBox = (src, label, withChecker) => (
 		<figure className="min-w-0 flex-1">
-			<figcaption className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{label}</figcaption>
-			<div className="grid min-h-64 place-items-center overflow-hidden rounded-2xl bg-sunken p-3 ring-1 ring-line" style={withChecker ? checkerboard : undefined}>
-				{src ? <img src={src} alt={label} className="max-h-[70vh] max-w-full object-contain" /> : <span className="text-sm text-muted">{busy ? 'Tracing…' : '—'}</span>}
+			<figcaption className="mb-2 text-[13px] font-medium text-muted">{label}</figcaption>
+			<div className="grid min-h-[22rem] place-items-center overflow-hidden rounded-xl bg-sunken p-3 ring-1 ring-line" style={withChecker ? checkerboard : undefined}>
+				{src ? <img src={src} alt={label} className="max-h-[calc(100dvh-20rem)] max-w-full object-contain" /> : <span className="text-sm text-muted">{busy ? 'Tracing…' : '—'}</span>}
 			</div>
 		</figure>
 	)
 
 	return (
-		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl font-semibold tracking-tight">Vectorizer</h1>
-				<p className="mt-1 text-sm text-muted">Turn a picture into a crisp SVG that works on the web and in design apps. Nothing is saved on the server.</p>
-			</div>
-
-			{!file ? (
-				<button type="button" onClick={() => inputRef.current?.click()} {...dropProps}
-					className={`grid h-72 w-full place-items-center rounded-3xl border-2 border-dashed text-center transition ${dragging ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:bg-sunken'}`}>
-					<span className="space-y-2">
-						<Icon name="upload" className="mx-auto size-8 text-muted" />
-						<span className="block font-medium">Drop an image here or click to choose</span>
-						<span className="block text-sm text-muted">PNG, JPG, WebP and more</span>
-					</span>
-				</button>
-			) : (
-				<div className="grid gap-6 lg:grid-cols-[20rem_1fr]" {...dropProps}>
-					{/* controls */}
-					<aside className="space-y-5 rounded-3xl bg-surface p-5 ring-1 ring-line">
+		<Workspace
+			title="Vectorizer"
+			description="Turn a picture into a crisp SVG that works on the web and in design apps. Nothing is saved on the server."
+			actions={file && <button type="button" onClick={() => inputRef.current?.click()} className={btn('secondary', 'sm')}><Icon name="image" className="size-4" />Change image</button>}
+			panelTitle="Trace options"
+			panel={file ? (
+				<div className="space-y-5">
 						<Field label="Style" hint={PRESETS[presetKey]?.hint || 'Custom'}>
 							<div className="grid grid-cols-2 gap-2">
 								{Object.entries(PRESETS).map(([key, preset]) => (
@@ -125,10 +114,10 @@ export default function VectorizePage() {
 							</div>
 						</Field>
 
-						{SLIDERS.filter(([key]) => !(options.colormode === 'binary' && ['colors', 'gradient_steps'].includes(key))).map(([key, label, min, max, step, hint]) => (
+						{SLIDERS.filter(([key]) => !(options.colormode === 'binary' && ['colors'].includes(key))).map(([key, label, min, max, step, hint]) => (
 							<Field key={key} label={label} hint={`${options[key]} · ${hint}`}>
 								<input type="range" min={min} max={max} step={step} value={options[key]} aria-label={label}
-									onChange={(event) => changeOption(key, Number(event.target.value))} className="w-full accent-(--color-accent)" />
+									onChange={(event) => changeOption(key, Number(event.target.value))} className="w-full accent-[var(--color-accent)]" />
 							</Field>
 						))}
 
@@ -136,19 +125,32 @@ export default function VectorizePage() {
 							<Seg label="Curves" value={options.curves} onChange={(value) => changeOption('curves', value)}
 								options={[['spline', 'Smooth'], ['polygon', 'Straight'], ['pixel', 'Pixel']]} />
 						</Field>
-						<Field label="Layers" hint={options.layering === 'stacked' ? 'smaller file' : 'no overlapping shapes'}>
+						{!(options.remove_background && options.remove_enclosed && options.colormode === 'color') && <Field label="Layers" hint={options.layering === 'stacked' ? 'smaller file' : 'no overlapping shapes'}>
 							<Seg label="Layers" value={options.layering} onChange={(value) => changeOption('layering', value)}
 								options={[['stacked', 'Stacked'], ['cutout', 'Cut-out']]} />
-						</Field>
-						<Switch checked={options.keep_transparency} onChange={(value) => changeOption('keep_transparency', value)} title="Keep transparent background" />
+						</Field>}
+						<Switch checked={options.remove_background} onChange={(value) => changeOption('remove_background', value)}
+							title="Remove background" hint="A solid background colour is left out, so the design sits on any shirt or page" />
+						{options.remove_background && options.colormode === 'color' && (
+							<Switch checked={options.remove_enclosed} onChange={(value) => changeOption('remove_enclosed', value)}
+								title="Also inside letters and holes" hint="Remove the background colour inside the design too, like the centre of an O" />
+						)}
 
-						<div className="flex gap-2 border-t border-line pt-4">
-							<button type="button" onClick={() => inputRef.current?.click()} className={btn('secondary', 'sm', 'flex-1')}><Icon name="image" className="size-4" />Change image</button>
-						</div>
-					</aside>
-
-					{/* preview */}
-					<section className="order-first min-w-0 space-y-4 lg:order-0">
+</div>
+			) : <p className="text-sm text-muted">Choose an image and the tracing options appear here. The preview updates as you change them.</p>}
+		>
+			<div {...dropProps}>
+				{!file ? (
+					<button type="button" onClick={() => inputRef.current?.click()}
+						className={`grid min-h-[20rem] w-full place-items-center rounded-xl border border-dashed text-center transition-colors md:min-h-[calc(100dvh-14rem)] ${dragging ? 'border-accent bg-accent/10' : 'border-line bg-surface/60 hover:border-accent/60 hover:bg-surface'}`}>
+						<span className="space-y-3">
+							<span className="mx-auto grid size-14 place-items-center rounded-xl bg-accent/15 text-accent"><Icon name="upload" className="size-7" /></span>
+							<span className="block text-lg font-semibold">Drop an image here or click to choose</span>
+							<span className="block text-sm text-muted">PNG, JPG, WebP and more</span>
+						</span>
+					</button>
+				) : (
+					<section className="min-w-0 space-y-4">
 						<div className="flex flex-wrap items-center gap-3">
 							<div className="w-full max-w-sm"><Seg label="Preview" value={view} onChange={setView} options={[['original', 'Original'], ['split', 'Side by side'], ['vector', 'Vector']]} /></div>
 							<div className="ml-auto flex flex-wrap gap-2">
@@ -166,13 +168,13 @@ export default function VectorizePage() {
 
 						{result && (
 							<p className="tnum text-sm text-muted">
-								{result.width}×{result.height} · {result.paths.toLocaleString()} shapes · {fmtBytes(result.bytes)} · original {fmtBytes(file.size)}
+								{result.width}×{result.height} · {result.paths.toLocaleString()} shapes{result.background ? ` · background ${result.background} removed` : ''} · {fmtBytes(result.bytes)} · original {fmtBytes(file.size)}
 							</p>
 						)}
 					</section>
-				</div>
-			)}
+				)}
+			</div>
 			<input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => { pickFile(event.target.files?.[0]); event.target.value = '' }} />
-		</div>
+		</Workspace>
 	)
 }

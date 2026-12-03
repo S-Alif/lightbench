@@ -1,3 +1,4 @@
+import { EmptyStage, InPanel } from '../../components/layout/Workspace.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client.js'
 import Icon from '../../components/icons/Icon.jsx'
@@ -38,8 +39,9 @@ export function CollagePanel({ files, options, setOptions, save, local }) {
 	}
 
 	return (
-		<div className="space-y-6">
-			<div className="grid gap-6 md:grid-cols-2">
+		<>
+			<InPanel><div className="space-y-6">
+			<div className="space-y-6">
 				<div className="space-y-5">
 					<Field label="Columns" hint={options.columns ? undefined : 'chosen automatically'}>
 						<Slider label="Columns" min={0} max={8} value={options.columns} onChange={(columns) => set({ columns })} format={(value) => (value || 'Auto')} />
@@ -71,8 +73,9 @@ export function CollagePanel({ files, options, setOptions, save, local }) {
 				<button type="button" disabled={files.length < 2 || busy || folderMissing(save, local)} onClick={make} className={btn('primary', 'md')}><Icon name="image" className="size-4" />{busy ? 'Working…' : 'Make collage'}</button>
 				{files.length < 2 && <span className="text-sm text-muted">Add at least two pictures.</span>}
 			</div>
+			</div></InPanel>
 			{error && <p role="alert" className="rounded-xl bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
-			{result && (
+			{result ? (
 				<div className="space-y-3">
 					{result.blob ? (
 						<>
@@ -84,7 +87,7 @@ export function CollagePanel({ files, options, setOptions, save, local }) {
 						</>
 					) : <p className="text-sm text-ok">Saved as {result.info.saved[0]}</p>}
 				</div>
-			)}
-		</div>
+			) : <EmptyStage title="Your collage appears here">Choose the grid on the right, then press Make collage. Use the arrows on a picture above to change the order.</EmptyStage>}
+		</>
 	)
 }

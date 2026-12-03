@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { jobTitle } from '../components/cards/JobCard.jsx'
 import { ResultCard } from '../components/cards/ResultCard.jsx'
+import { Page } from '../components/layout/Workspace.jsx'
 import Icon from '../components/icons/Icon.jsx'
 import DeleteDialog from '../components/jobs/DeleteDialog.jsx'
 import MetadataDialog from '../features/metadata/MetadataDialog.jsx'
@@ -122,14 +123,18 @@ export default function JobDetailPage({ id, system, models }) {
 
 	if (error) {
 		return (
-			<div className="grid place-items-center rounded-3xl border-2 border-dashed border-line px-6 py-24 text-center">
-				<p className="text-xl font-semibold">This job isn't here any more</p>
-				<p className="mt-1 text-muted">It may have been deleted.</p>
-				<button type="button" className={btn('primary', 'md', 'mt-6')} onClick={() => navigateTo('history')}>Back to history</button>
-			</div>
+			<Page title="Job not found">
+				<div className="grid min-h-72 place-items-center rounded-xl border border-dashed border-line px-6 py-16 text-center">
+					<div>
+						<p className="text-lg font-semibold">This job isn't here any more</p>
+						<p className="mt-1 text-sm text-muted">It may have been deleted.</p>
+						<button type="button" className={btn('primary', 'md', 'mt-5')} onClick={() => navigateTo('history')}>Back to history</button>
+					</div>
+				</div>
+			</Page>
 		)
 	}
-	if (!job) return <p className="text-muted">Loading…</p>
+	if (!job) return <Page title="Job"><p className="text-muted">Loading…</p></Page>
 
 	const jobOptions = job.options || {}
 	const folder = job.path.replace(/[\\/]out$/, '')
@@ -144,75 +149,41 @@ export default function JobDetailPage({ id, system, models }) {
 
 	return (
 		<>
-			<button 
-				type="button" 
-				onClick={() => navigateTo('history')} 
-				className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
+			<Page
+				back={{ label: 'History', onClick: () => navigateTo('history') }}
+				title={<span className="inline-flex flex-wrap items-center gap-3"><span className="first-letter:uppercase">{jobTitle(job)}</span><StatusBadge status={job.status} /></span>}
+				description={
+					<>
+						<p className="tnum">{fmtDate(job.created)}{job.elapsed >= 1 ? ` · took ${fmtClock(job.elapsed)}` : ''} · {fmtBytes(job.total_bytes)}</p>
+						<div className="mt-2.5 flex flex-wrap gap-1.5">{chips.map((chip) => <Badge key={chip}>{chip}</Badge>)}</div>
+					</>
+				}
+				actions={
+					<>
+						{done.length > 0 && <a href={api.zipUrl(job.id)} className={btn('primary', 'sm')}><Icon name="download" className="size-4" />Download all ({done.length})</a>}
+						<button type="button" className={btn('dangerSoft', 'sm')} disabled={active} onClick={() => setDel(true)}><Icon name="trash" className="size-4" />Delete job</button>
+					</>
+				}
 			>
-				<Icon name="left" className="size-4" />History
-			</button>
+				<div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-surface px-4 py-3 ring-1 ring-line">
+					<Icon name="folder" className="size-4 shrink-0 text-muted" />
+					<code className="min-w-0 flex-1 basis-64 break-all font-mono text-xs">{job.path}</code>
+					<button type="button" className="text-[13px] font-medium text-accent hover:underline" onClick={async () => toast((await copyText(job.path)) ? 'Path copied' : 'Could not copy')}>Copy path</button>
+					{system?.local && <button type="button" className="text-[13px] font-medium text-accent hover:underline" onClick={() => api.openFolder(job.id).catch((openError) => toast(openError.message, 'bad'))}>Open folder</button>}
+				</div>
 
-			<div className="mb-8 flex flex-wrap items-start justify-between gap-6">
-				<div className="min-w-0">
-					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="text-3xl font-semibold tracking-tight first-letter:uppercase">{jobTitle(job)}</h1>
-						<StatusBadge status={job.status} />
-					</div>
-					<p className="tnum mt-2 text-muted">
-						{fmtDate(job.created)}{job.elapsed >= 1 ? ` · took ${fmtClock(job.elapsed)}` : ''} · {fmtBytes(job.total_bytes)}
-					</p>
-					<div className="mt-4 flex flex-wrap gap-2">{chips.map((chip) => <Badge key={chip}>{chip}</Badge>)}</div>
-				</div>
-				<div className="flex flex-wrap gap-2.5">
-					{done.length > 0 && <a href={api.zipUrl(job.id)} className={btn('primary')}><Icon name="download" className="size-5" />Download all ({done.length})</a>}
-					<button 
-						type="button" 
-						className={btn('dangerSoft')} 
-						disabled={active} 
-						onClick={() => setDel(true)}
-					>
-						<Icon name="trash" className="size-5" />Delete job
-					</button>
-				</div>
-			</div>
-
-			<div className="mb-10 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line sm:px-5">
-				<Icon name="folder" className="size-5 shrink-0 text-accent" />
-				<div className="min-w-0 flex-1 basis-64">
-					<p className="text-xs font-medium uppercase tracking-wide text-muted">Files are stored at</p>
-					<code className="block break-all font-mono text-xs leading-relaxed sm:text-[13px]">{job.path}</code>
-				</div>
-				<div className="flex gap-2">
-					<button 
-						type="button" 
-						className={btn('secondary', 'sm')} 
-						onClick={async () => toast((await copyText(job.path)) ? 'Path copied' : 'Could not copy')}
-					>
-						<Icon name="copy" className="size-4" />Copy path
-					</button>
-					{system?.local && (
-						<button 
-							type="button" 
-							className={btn('secondary', 'sm')} 
-							onClick={() => api.openFolder(job.id).catch((openError) => toast(openError.message, 'bad'))}
-						>
-							<Icon name="folder" className="size-4" />Open folder
-						</button>
-					)}
-				</div>
-			</div>
-
-			{job.items.length > 0 && (
-				<ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-					{job.items.map((item) => {
-						const doneIndex = done.findIndex((doneItem) => doneItem.id === item.id)
-						return <li key={item.id} className="min-w-0"><ResultCard jobId={job.id} item={item} onOpen={() => setView(doneIndex)} onEdit={() => setEditingItem(item)} onInfo={() => setInfoItem(item)} onVectorize={() => vectorizeResult(item)} /></li>
-					})}
-				</ul>
-			)}
+				{job.items.length > 0 && (
+					<ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5">
+						{job.items.map((item) => {
+							const doneIndex = done.findIndex((doneItem) => doneItem.id === item.id)
+							return <li key={item.id} className="min-w-0"><ResultCard jobId={job.id} item={item} onOpen={() => setView(doneIndex)} onEdit={() => setEditingItem(item)} onInfo={() => setInfoItem(item)} onVectorize={() => vectorizeResult(item)} /></li>
+						})}
+					</ul>
+				)}
 			{failed.length > 0 && done.length === 0 && !active && (
 				<p className="mt-6 text-sm text-muted">Nothing was produced. The error for each file is shown on its card.</p>
 			)}
+			</Page>
 
 			{view !== null && done[view] && <Viewer job={job} items={done} index={view} onIndex={setView} onClose={() => setView(null)} onEdit={setEditingItem} onInfo={setInfoItem} />}
 			{infoItem && <MetadataDialog title={infoItem.out_name} load={() => api.itemMetadata(job.id, infoItem.id)} onClose={() => setInfoItem(null)} />}

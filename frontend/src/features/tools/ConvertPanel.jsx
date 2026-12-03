@@ -1,3 +1,4 @@
+import { EmptyStage, InPanel } from '../../components/layout/Workspace.jsx'
 import { useRef, useState } from 'react'
 import { api } from '../../api/client.js'
 import Icon from '../../components/icons/Icon.jsx'
@@ -60,8 +61,9 @@ export function ConvertPanel({ files, options, setOptions, save, local }) {
 	const totalAfter = good.reduce((sum, result) => sum + (result.info.bytes ?? result.blob.size), 0)
 
 	return (
-		<div className="space-y-6">
-			<div className="grid gap-6 md:grid-cols-2">
+		<>
+			<InPanel><div className="space-y-6">
+			<div className="space-y-6">
 				<div className="space-y-5">
 					<Field label="Format">
 						<Seg label="Format" value={options.fmt} onChange={(fmt) => set({ fmt })} options={[['keep', 'Same'], ['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']]} />
@@ -119,7 +121,9 @@ export function ConvertPanel({ files, options, setOptions, save, local }) {
 				{running && <div className="min-w-48 flex-1"><ProgressBar value={running.done / running.total} /><p className="tnum mt-1 text-xs text-muted">{running.done + 1} of {running.total}</p></div>}
 			</div>
 
-			{results.length > 0 && (
+			</div></InPanel>
+
+			{results.length > 0 ? (
 				<div className="space-y-3">
 					<ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
 						{results.map((result, index) => (
@@ -145,7 +149,7 @@ export function ConvertPanel({ files, options, setOptions, save, local }) {
 						</div>
 					)}
 				</div>
-			)}
-		</div>
+			) : <EmptyStage icon="refresh" title="Results show up here">Pick the options on the right, then press Convert. You will see the size before and after for every picture.</EmptyStage>}
+		</>
 	)
 }

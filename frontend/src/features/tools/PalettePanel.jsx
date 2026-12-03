@@ -1,3 +1,4 @@
+import { EmptyStage, InPanel } from '../../components/layout/Workspace.jsx'
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client.js'
 import { btn } from '../../components/ui/buttonStyles.js'
@@ -25,14 +26,15 @@ export function PalettePanel({ entry }) {
 	const copy = async (text) => toast((await copyText(text)) ? `Copied ${text}` : 'Could not copy')
 	return (
 		<div className="space-y-5">
-			<div className="max-w-md"><Slider label="Colours" min={2} max={12} value={count} onChange={setCount} /></div>
+			<InPanel><Slider label="Colours" min={2} max={12} value={count} onChange={setCount} /></InPanel>
 			{error && <p role="alert" className="text-sm text-bad">{error}</p>}
+			{colours.length === 0 && !error && <EmptyStage icon="image" title="Finding colours…" />}
 			{colours.length > 0 && (
 				<>
-					<div className="flex h-16 overflow-hidden rounded-2xl ring-1 ring-line">
+					<div className="flex h-16 overflow-hidden rounded-xl ring-1 ring-line">
 						{colours.map((colour) => <button key={colour.hex} type="button" onClick={() => copy(colour.hex)} aria-label={`Copy ${colour.hex}`} style={{ background: colour.hex, flexGrow: Math.max(colour.share, 0.04) }} />)}
 					</div>
-					<ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+					<ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
 						{colours.map((colour) => (
 							<li key={colour.hex}>
 								<button type="button" onClick={() => copy(colour.hex)} className="flex w-full items-center gap-3 rounded-xl bg-surface p-2 text-left ring-1 ring-line hover:bg-sunken">
