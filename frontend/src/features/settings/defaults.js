@@ -42,6 +42,13 @@ export const POSITIONS = [
 	'bottom_left', 'bottom_center', 'bottom_right',
 ]
 
+// the other way round: a finished job's saved settings back into the form (where it is kept is not part of them)
+export function fromPayload(saved) {
+	const { watermark, location, ...rest } = saved || {}
+	const known = Object.fromEntries(Object.entries(rest).filter(([key]) => key in DEFAULTS && key !== 'wm' && key !== 'wm_on'))
+	return { ...DEFAULTS, ...known, wm_on: Boolean(watermark?.text), wm: { ...DEFAULTS.wm, ...(watermark || {}) } }
+}
+
 export function toPayload(options) {
 	const { wm_on, wm: watermark, ...rest } = options
 	return { ...rest, watermark: wm_on && watermark.text.trim() ? watermark : null }

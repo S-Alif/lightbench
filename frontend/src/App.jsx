@@ -7,7 +7,7 @@ import { FreeNotice } from './components/layout/FreeNotice.jsx'
 import { Device } from './components/layout/Device.jsx'
 import { btn } from './components/ui/buttonStyles.js'
 import { ToastProvider } from './components/ui/Toast.jsx'
-import { DEFAULTS } from './features/settings/defaults.js'
+import { DEFAULTS, fromPayload } from './features/settings/defaults.js'
 import { useStored } from './hooks/usePersistentState.js'
 import { navigateTo, useHashRoute } from './hooks/useRoute.js'
 import HistoryPage from './pages/HistoryPage.jsx'
@@ -176,7 +176,7 @@ export default function App() {
 				{page === 'history' && <HistoryPage system={system} />}
 				{page === 'vectorize' && <VectorizePage />}
 				{page === 'tools' && <ToolsPage system={system} />}
-				{page === 'job' && route.id && <JobDetailPage id={route.id} system={system} models={models} />}
+				{page === 'job' && route.id && <JobDetailPage id={route.id} system={system} models={models} onReuse={(saved) => setOpts((current) => ({ ...fromPayload(saved), location: current.location }))} />}
 				{(page === 'new' || !['history', 'job', 'vectorize', 'tools'].includes(page)) && (
 					<NewJobPage 
 						opts={opts} 

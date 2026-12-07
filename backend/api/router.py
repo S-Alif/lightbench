@@ -4,8 +4,8 @@ from __future__ import annotations
 from starlette.routing import Route
 
 from .auth import auth_status, login, logout
-from .routes.files import item_file, item_metadata, item_thumb, job_zip
-from .routes.jobs import cancel_job, create_job, delete_job, edit_result, get_job, inspect_file, list_jobs, open_folder
+from .routes.files import item_before, item_file, item_metadata, item_thumb, job_zip
+from .routes.jobs import cancel_job, create_job, delete_job, edit_result, get_job, inspect_file, list_jobs, open_folder, retry_job
 from .routes.models import list_models
 from .routes.system import system, usage
 from .routes.tools import canvas, collage, convert, palette, split
@@ -30,10 +30,12 @@ api_routes = [
     Route("/api/jobs/{job_id}", get_job),
     Route("/api/jobs/{job_id}", delete_job, methods=["DELETE"]),
     Route("/api/jobs/{job_id}/cancel", cancel_job, methods=["POST"]),
+    Route("/api/jobs/{job_id}/retry", retry_job, methods=["POST"]),
     Route("/api/jobs/{job_id}/zip", job_zip),
     Route("/api/jobs/{job_id}/open-folder", open_folder, methods=["POST"]),
     Route("/api/jobs/{job_id}/items/{item_id}/edit", edit_result, methods=["POST"]),
     Route("/api/jobs/{job_id}/items/{item_id}/metadata", item_metadata),
     Route("/api/jobs/{job_id}/items/{item_id}/thumb", item_thumb),
+    Route("/api/jobs/{job_id}/items/{item_id}/before", item_before),
     Route("/api/jobs/{job_id}/items/{item_id}/file", item_file),
 ]

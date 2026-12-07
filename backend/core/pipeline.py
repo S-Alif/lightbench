@@ -112,8 +112,24 @@ def _save(img: Image.Image, path: Path, options: JobOptions, exif, icc, text) ->
         img.save(path, "PNG", compress_level=6, **save_kwargs)
 
 
+BEFORE_MAX_SIDE = 2048
+
+
+def _save_before(rgb: np.ndarray, path: Path) -> None:
+    """a small copy of the picture as it went in (after crop/rotate), for the before/after slider.
+    the original itself is not kept. a failure here never fails the job."""
+    try:
+        preview = Image.fromarray(rgb)
+        preview.thumbnail((BEFORE_MAX_SIDE, BEFORE_MAX_SIDE), Image.LANCZOS)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        preview.save(path, "JPEG", quality=85)
+    except Exception:  # noqa: BLE001
+        path.unlink(missing_ok=True)
+
+
 def process_image(src: str, dst: Path, options: JobOptions, progress: Progress,
-                  cancel: Optional[threading.Event] = None, edit: Optional[dict] = None) -> dict:
+                  cancel: Optional[threading.Event] = None, edit: Optional[dict] = None,
+                  before_path: Optional[Path] = None) -> dict:
     with Image.open(src) as source_image:
         source_image = ImageOps.exif_transpose(source_image)          # same orientation handling as cv2.imread
         exif = source_image.info.get("exif")
@@ -123,6 +139,8 @@ def process_image(src: str, dst: Path, options: JobOptions, progress: Progress,
 
     # crop and rotate first, so nothing gets upscaled that is cut away anyway
     rgb = apply_edit(rgb, edit)
+    if before_path is not None:
+        _save_before(rgb, before_path)
 
     if options.scale > 1:
         upscaler = _get_upscaler(options, progress)

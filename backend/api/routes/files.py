@@ -45,6 +45,15 @@ async def job_zip(request):
                         background=BackgroundTask(lambda: zpath.unlink(missing_ok=True)))
 
 
+async def item_before(request):
+    """the small before preview used by the compare slider."""
+    job = get_job_or_404(request)
+    path = job.dir / "thumbs" / f"{Path(request.path_params['item_id']).name}-before.jpg"
+    if not path.is_file():
+        raise HTTPException(404, "No before preview for this file")
+    return FileResponse(path, headers={"Cache-Control": "max-age=3600"})
+
+
 async def item_thumb(request):
     job = get_job_or_404(request)
     thumb_path = job.dir / "thumbs" / f"{Path(request.path_params['item_id']).name}.jpg"

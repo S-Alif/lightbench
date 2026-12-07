@@ -40,13 +40,16 @@ class Item:
     duration: float = 0.0
     thumb: bool = False
     edit: Optional[dict] = None   # crop and rotate chosen in the editor
+    before: bool = False          # a small preview of the picture before processing exists (thumbs/<id>-before.jpg)
 
     def to_dict(self) -> dict:
         return {"id": self.id, "name": self.name, "kind": self.kind, "status": self.status,
                 "progress": round(self.progress, 4), "message": self.message,
                 "out_name": self.out_name, "error": self.error, "size": self.size,
                 "src_size": self.src_size, "w": self.width, "h": self.height,
-                "duration": round(self.duration, 2), "thumb": self.thumb, "edit": self.edit}
+                "duration": round(self.duration, 2), "thumb": self.thumb, "edit": self.edit,
+                "before": self.before, "src_name": self.src.name if self.src else None,
+                "retryable": self.status in ("error", "cancelled") and bool(self.src and self.src.is_file())}
 
     @classmethod
     def from_json(cls, data: dict, job_dir: Path) -> "Item":
@@ -54,7 +57,10 @@ class Item:
                  out_name=data.get("out_name"), error=data.get("error"), size=data.get("size", 0),
                  src_size=data.get("src_size", 0), width=data.get("w", 0), height=data.get("h", 0),
                  duration=data.get("duration", 0.0), thumb=data.get("thumb", False),
-                 edit=data.get("edit"))
+                 edit=data.get("edit"), before=bool(data.get("before", False)))
+        source = job_dir / "in" / data["src_name"] if data.get("src_name") else None
+        if source and source.is_file():          # kept only for files that did not finish, so they can be retried
+            item.src = source
         if item.out_name:
             item.out = job_dir / "out" / item.out_name
         if item.status == "done":

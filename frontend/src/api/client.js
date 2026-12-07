@@ -54,10 +54,12 @@ export const api = {
 	editResult: (jobId, itemId, edit) => fetch(`/api/jobs/${jobId}/items/${itemId}/edit`, {
 		method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ edit }),
 	}).then(json),
+	retryJob: (id, itemId) => fetch(`/api/jobs/${id}/retry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(itemId ? { item_id: itemId } : {}) }).then(json),
 	cancel: (id) => fetch(`/api/jobs/${id}/cancel`, { method: 'POST' }).then(json),
 	remove: (id) => fetch(`/api/jobs/${id}`, { method: 'DELETE' }).then(json),
 	openFolder: (id) => fetch(`/api/jobs/${id}/open-folder`, { method: 'POST' }).then(json),
 	fileUrl: (jid, iid, inline) => `/api/jobs/${jid}/items/${iid}/file${inline ? '?inline=1' : ''}`,
+	beforeUrl: (jid, iid) => `/api/jobs/${jid}/items/${iid}/before`,
 	thumbUrl: (jid, iid) => `/api/jobs/${jid}/items/${iid}/thumb`,
 	zipUrl: (jid) => `/api/jobs/${jid}/zip`,
 

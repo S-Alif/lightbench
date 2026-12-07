@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { jobTitle } from '../components/cards/JobCard.jsx'
 import { ResultCard } from '../components/cards/ResultCard.jsx'
+import { CompareSlider } from '../components/jobs/CompareSlider.jsx'
 import { Page } from '../components/layout/Workspace.jsx'
 import Icon from '../components/icons/Icon.jsx'
 import DeleteDialog from '../components/jobs/DeleteDialog.jsx'
@@ -19,6 +20,8 @@ import { modelLabel } from '../lib/models.js'
 
 function Viewer({ job, items, index, onIndex, onClose, onEdit, onInfo }) {
 	const item = items[index]
+	const [compare, setCompare] = useState(false)
+	const comparing = compare && item?.kind === 'image' && item.before
 
 	useEffect(() => {
 		const key = (event) => {
@@ -32,12 +35,15 @@ function Viewer({ job, items, index, onIndex, onClose, onEdit, onInfo }) {
 
 	return (
 		<Modal open onClose={onClose} label={item.out_name} size="xl">
-			<div className="mb-5 flex items-center gap-3">
-				<div className="min-w-0 flex-1">
+			<div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-3">
+				<div className="min-w-0 flex-1 basis-full sm:basis-48">
 					<p className="truncate text-lg font-semibold">{item.out_name}</p>
 					<p className="tnum text-sm text-muted">{item.w ? `${item.w}×${item.h} · ` : ''}{fmtBytes(item.size)}{items.length > 1 ? ` · ${index + 1} of ${items.length}` : ''}</p>
 				</div>
 
+				{item.kind === 'image' && item.before && (
+					<button type="button" onClick={() => setCompare((current) => !current)} aria-pressed={Boolean(comparing)} className={btn(comparing ? 'primary' : 'secondary', 'sm')}><Icon name="compare" className="size-4" />Compare</button>
+				)}
 				{item.kind === 'image' && (
 					<button type="button" onClick={() => onInfo(item)} className={btn('secondary', 'sm')}><Icon name="info" className="size-4" />Details</button>
 				)}
@@ -64,7 +70,9 @@ function Viewer({ job, items, index, onIndex, onClose, onEdit, onInfo }) {
 				</button>
 			</div>
 			<div className="relative grid min-h-[40vh] place-items-center overflow-hidden rounded-2xl bg-sunken">
-				{item.kind === 'image'
+				{comparing
+					? <div className="w-full p-3"><CompareSlider key={item.id} before={api.beforeUrl(job.id, item.id)} after={api.fileUrl(job.id, item.id, true)} width={item.w} height={item.h} alt={item.out_name} /></div>
+					: item.kind === 'image'
 					? <img key={item.id} src={api.fileUrl(job.id, item.id, true)} alt={item.out_name} className="max-h-[72vh] w-auto max-w-full object-contain" />
 					: <video key={item.id} src={api.fileUrl(job.id, item.id, true)} controls autoPlay className="max-h-[72vh] max-w-full" />}
 				{items.length > 1 && (
@@ -93,7 +101,7 @@ function Viewer({ job, items, index, onIndex, onClose, onEdit, onInfo }) {
 }
 
 // main function
-export default function JobDetailPage({ id, system, models }) {
+export default function JobDetailPage({ id, system, models, onReuse }) {
 	const [job, setJob] = useState(null)
 	const [error, setError] = useState('')
 	const [view, setView] = useState(null)
@@ -108,6 +116,10 @@ export default function JobDetailPage({ id, system, models }) {
 			setVectorizeHandoff(new File([blob], item.out_name, { type: blob.type }))
 			navigateTo('vectorize')
 		} catch { toast('Could not load that image') }
+	}
+
+	const retry = async (itemId) => {
+		try { setJob(await api.retryJob(job.id, itemId)) } catch (retryError) { toast(retryError.message, 'bad') }
 	}
 
 	const load = useCallback(() => api.job(id).then(setJob).catch((loadError) => setError(loadError.message)), [id])
@@ -140,6 +152,8 @@ export default function JobDetailPage({ id, system, models }) {
 	const folder = job.path.replace(/[\\/]out$/, '')
 	const done = job.items.filter((item) => item.status === 'done')
 	const failed = job.items.filter((item) => item.status !== 'done')
+	const retryable = job.items.filter((item) => item.retryable)
+	const reuse = () => { onReuse(jobOptions); toast('Settings loaded. Add your files to use them.', 'ok'); navigateTo('') }
 	const chips = [
 		jobOptions.scale > 1 ? `${modelLabel(jobOptions, models)} · ${jobOptions.scale}×` : 'No upscaling',
 		job.kind === 'video' ? 'MP4' : (jobOptions.fmt || '').toUpperCase(),
@@ -160,6 +174,8 @@ export default function JobDetailPage({ id, system, models }) {
 				}
 				actions={
 					<>
+						{retryable.length > 0 && !active && <button type="button" className={btn('secondary', 'sm')} onClick={() => retry()}><Icon name="refresh" className="size-4" />Retry {retryable.length === 1 ? 'failed file' : `${retryable.length} failed files`}</button>}
+						<button type="button" className={btn('secondary', 'sm')} onClick={reuse}><Icon name="copy" className="size-4" />Reuse settings</button>
 						{done.length > 0 && <a href={api.zipUrl(job.id)} className={btn('primary', 'sm')}><Icon name="download" className="size-4" />Download all ({done.length})</a>}
 						<button type="button" className={btn('dangerSoft', 'sm')} disabled={active} onClick={() => setDel(true)}><Icon name="trash" className="size-4" />Delete job</button>
 					</>
@@ -176,7 +192,7 @@ export default function JobDetailPage({ id, system, models }) {
 					<ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5">
 						{job.items.map((item) => {
 							const doneIndex = done.findIndex((doneItem) => doneItem.id === item.id)
-							return <li key={item.id} className="min-w-0"><ResultCard jobId={job.id} item={item} onOpen={() => setView(doneIndex)} onEdit={() => setEditingItem(item)} onInfo={() => setInfoItem(item)} onVectorize={() => vectorizeResult(item)} /></li>
+							return <li key={item.id} className="min-w-0"><ResultCard jobId={job.id} item={item} onOpen={() => setView(doneIndex)} onEdit={() => setEditingItem(item)} onInfo={() => setInfoItem(item)} onVectorize={() => vectorizeResult(item)} onRetry={() => retry(item.id)} /></li>
 						})}
 					</ul>
 				)}

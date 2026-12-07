@@ -5,7 +5,7 @@ import { Badge } from '../ui/Badge.jsx'
 import { CardShell, Empty, captionBtn } from './CardShell.jsx'
 
 // a finished (or failed) file inside a job. the name sits under the picture, actions in a row below it
-export function ResultCard({ jobId, item, onOpen, onEdit, onInfo, onVectorize }) {
+export function ResultCard({ jobId, item, onOpen, onEdit, onInfo, onVectorize, onRetry }) {
 	const isDone = item.status === 'done'
 	const isWaiting = item.status === 'queued' || item.status === 'running'     // not finished yet, not an error
 	const name = item.out_name || item.name
@@ -39,6 +39,11 @@ export function ResultCard({ jobId, item, onOpen, onEdit, onInfo, onVectorize })
 						? <p className="tnum mt-0.5 truncate text-xs text-muted">{item.status === 'running' ? `${Math.round((item.progress || 0) * 100)}%` : 'Waiting in the queue'}</p>
 						: <p className="mt-0.5 line-clamp-2 text-xs text-bad" title={item.error}>{item.error || item.message}</p>}
 			</div>
+			{item.retryable && onRetry && (
+				<div className="mt-auto flex flex-wrap gap-1.5">
+					<button type="button" onClick={onRetry} aria-label={`Retry ${item.name}`} className={captionBtn}><Icon name="refresh" className="size-4" />Retry</button>
+				</div>
+			)}
 			{isDone && (
 				<div className="mt-auto flex flex-wrap gap-1.5">
 					<a href={api.fileUrl(jobId, item.id)} aria-label={`Download ${item.out_name}`} className={captionBtn}><Icon name="download" className="size-4" />Save</a>

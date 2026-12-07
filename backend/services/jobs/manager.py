@@ -174,6 +174,28 @@ class JobManager:
     def lost_entry(self, job_id: str) -> Optional[dict]:
         return self.lost.get(job_id)
 
+    def retry(self, job_id: str, item_id: Optional[str] = None) -> Job:
+        """queues the files that failed or were cancelled to run again with the job's saved settings.
+        only files whose upload was kept can be retried (everything finished from now on; older jobs have none)."""
+        job = self.get(job_id)
+        if not job:
+            raise KeyError(job_id)
+        if job.active:
+            raise JobBusy("Wait for this job to finish before retrying")
+        chosen = [item for item in job.items if item.status in ("error", "cancelled")
+                  and item.src and item.src.is_file() and (item_id is None or item.id == item_id)]
+        if not chosen:
+            raise ValueError("Nothing to retry: the upload of that file was not kept")
+        if job.opts is None:                                  # jobs loaded from history only have the saved dict
+            job.opts = pipeline.JobOptions.from_dict(job.opts_dict)
+        for item in chosen:
+            item.status, item.error, item.message, item.progress, item.out_name = "queued", None, "", 0.0, None
+        job.cancel.clear()
+        job.finished = None
+        job.save()
+        self.q.put(job.id)
+        return job
+
     def cancel(self, job_id: str) -> None:
         job = self.get(job_id)
         if job:
@@ -205,6 +227,7 @@ class JobManager:
             if item.out:
                 item.out.unlink(missing_ok=True)
             (folder / "thumbs" / f"{item.id}.jpg").unlink(missing_ok=True)
+            (folder / "thumbs" / f"{item.id}-before.jpg").unlink(missing_ok=True)
         shutil.rmtree(folder / "in", ignore_errors=True)
         for name in ("job.json", "job.json.tmp", "results.zip"):
             (folder / name).unlink(missing_ok=True)
@@ -252,6 +275,8 @@ class JobManager:
         out_dir.mkdir(parents=True, exist_ok=True)
         job.started = time.time()
         for item in job.items:
+            if item.status != "queued":              # a retry only runs the files that were put back in the queue
+                continue
             if job.cancel.is_set():
                 item.status, item.message = "cancelled", "Cancelled"
                 continue
@@ -261,6 +286,7 @@ class JobManager:
                 job, pipeline.output_name(Path(item.name).stem, job.opts, item.kind == "video"))
             item.out_name = name
             dst = out_dir / name
+            before_path = job.dir / "thumbs" / f"{item.id}-before.jpg"
 
             def progress(frac: float, msg: str = "", target_item=item) -> None:
                 target_item.progress, target_item.message = frac, msg or target_item.message
@@ -270,7 +296,8 @@ class JobManager:
                     info = pipeline.process_video(str(item.src), dst, job.opts, progress, job.cancel) or {}
                 else:
                     info = pipeline.process_image(str(item.src), dst, job.opts, progress, job.cancel,
-                                                  edit=item.edit) or {}
+                                                  edit=item.edit, before_path=before_path) or {}
+                    item.before = before_path.is_file()
                 item.out, item.status, item.progress, item.message = dst, "done", 1.0, "Done"
                 item.size = dst.stat().st_size
                 item.width, item.height = info.get("w", 0), info.get("h", 0)
@@ -284,9 +311,13 @@ class JobManager:
                 item.message = ""
                 dst.unlink(missing_ok=True)
             finally:
-                if item.src:
-                    item.src.unlink(missing_ok=True)   # original no longer needed
+                if item.status == "done" and item.src:   # a finished file no longer needs its upload; failed ones keep it for Retry
+                    item.src.unlink(missing_ok=True)
+                    item.src = None
             job.save()
         job.finished = time.time()
-        shutil.rmtree(job.dir / "in", ignore_errors=True)
+        try:
+            (job.dir / "in").rmdir()                     # only succeeds when nothing is waiting for a retry
+        except OSError:
+            pass
         job.save()

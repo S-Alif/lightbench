@@ -92,6 +92,22 @@ async def create_job(request):
     return JSONResponse(manager.create(job_id, opts, uploads, location).to_dict())
 
 
+async def retry_job(request):
+    """run the files that failed (or were cancelled) again. body: {"item_id": "..."} for one file, empty for all."""
+    job = get_job_or_404(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    item_id = body.get("item_id") if isinstance(body, dict) else None
+    try:
+        return JSONResponse(manager.retry(job.id, item_id).to_dict())
+    except JobBusy as busy_error:
+        return error_response(str(busy_error), 409)
+    except ValueError as retry_error:
+        return error_response(str(retry_error))
+
+
 async def edit_result(request):
     """crop / rotate a finished image and save it as a new job. The original result is left untouched."""
     job = get_job_or_404(request)
